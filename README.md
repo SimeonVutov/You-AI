@@ -34,7 +34,7 @@ The demo uses a deterministic stand-in for the model. The pipeline, tool dispatc
 
 | Start with | What you get |
 |---|---|
-| [General](docs/general.md) · default profile | Route a conversation between speakers, calculate and count text, then stream the answer |
+| [General](docs/general.md) · default profile | Route a conversation between speakers, attach interactive visuals, calculate and stream the answer |
 | [Demo](config/deployments/demo.toml) · default deployment | Offline test models, no downloads or hardware required |
 | [Linux](config/deployments/linux.toml) | Connect the same profile to a local llama.cpp server |
 | [Galaxy S24 Ultra](config/deployments/s24.toml) | Preview or launch the existing Termux Hexagon setup on HTP0 |
@@ -46,6 +46,14 @@ bash bin/you-ai run "Review this architecture" --speaker reasoning
 bash bin/you-ai --deployment s24 plan
 ```
 
+## Explore an idea
+
+```bash
+bash bin/you-ai run '/visual rc 10 100 5' --artifact-dir ./local
+```
+
+Open the printed file, pin the time axis and change the resistance. The circuit, current and charging curve update together. [Try all 16 LocalViz types and an offline map](docs/localviz.md).
+
 ## Switch models from chat
 
 With the [S24 runtime and weights](docs/s24.md) in place, run this in Termux.
@@ -54,7 +62,7 @@ With the [S24 runtime and weights](docs/s24.md) in place, run this in Termux.
 bash bin/you-ai --deployment s24 webui
 ```
 
-Open [the local WebUI](http://127.0.0.1:8079/) and choose **You-AI · Auto**. Assign models to Fast, Main and Reasoning, or pin one mode. The managed gateway runs one worker at a time. [Connect another model](docs/models.md#register-a-local-gguf) or [check WebUI compatibility](docs/webui.md).
+Open [the local WebUI](http://127.0.0.1:8079/) and choose **You-AI · Auto**. Assign models to Fast, Main, Reasoning and Visual designer, or pin an answer mode. The managed gateway runs one worker at a time. [Connect another model](docs/models.md#register-a-local-gguf) or [check WebUI compatibility](docs/webui.md).
 
 ## Make it yours
 
@@ -63,6 +71,6 @@ Open [the local WebUI](http://127.0.0.1:8079/) and choose **You-AI · Auto**. As
 - **[Attach a processor](docs/processors.md)** with typed inputs, outputs and settings.
 - **[Expose a tool](examples/tools.toml)** as a reusable pipeline with a shared call budget.
 
-**The vision** is one conversation that can bring in research, code, images or speech as needed. The current profile supports local text and tools.
+**The vision** is one conversation that can bring in research, code, images or speech as needed. The current profile supports local text, tools and interactive visuals.
 
 [Architecture](docs/architecture.md) · [Configuration guide](docs/pipelines.md) · [Development and testing](docs/development.md)

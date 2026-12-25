@@ -51,13 +51,15 @@ Main is the default. The older `deliberate` label still works in the CLI. The ma
 | Ordinary text | One streamed model call |
 | `/calc (3 + 5) ** 2` | Direct calculator request, then the speaker answers |
 | `/stats hello world` | Count whitespace-separated words and Unicode code points in the supplied text |
+| `/visual rc 10 100 5` | Build an interactive RC schematic and response curve |
+| `/map Delft=52.01,4.36` | Show coordinates on an offline map |
 | Matching terms | One private model call chooses zero or more tools, then the speaker answers |
 
-Each tool maps to a `text` → `text` pipeline. Omit `terms` for command-only access. Set `enabled = false` to block both paths. Keep only trusted, read-only operations in this catalog. Registered Python runs with your OS permissions.
+Each tool accepts text and returns text with an optional artifact list. [LocalViz and maps](localviz.md) use that second output. Omit `terms` for command-only access. Set `enabled = false` to block both paths. Keep only trusted, read-only operations in this catalog. Registered Python runs with your OS permissions.
 
 The private call receives the current message and eligible tool descriptions. Its entire JSON array is validated before dispatch. Duplicate requests run once. Only the final answer streams. Results go into the answer prompt as untrusted data. A malformed decision, disabled command, evidence timeout or failed tool produces a notice and the speaker can still reply. The overall deadline, hard graph limits and cancellation stop the turn.
 
-The shipped limits allow five model calls and four tool requests per turn, with one model call reserved during evidence collection. The evidence stage gets 30 seconds. Inspect `speaker.selected`, `tools.offered`, `tool.request`, `tool.done` and `turn.done` using `--trace`. Check the actual model's decisions before trusting automatic requests.
+The shipped limits allow five model calls and four tool requests per turn, with one model call reserved during evidence collection. The evidence stage gets 105 seconds. Inspect `speaker.selected`, `tools.offered`, `tool.request`, `tool.done` and `turn.done` using `--trace`. Check the actual model's decisions before trusting automatic requests.
 
 The calculator accepts decimal literals, parentheses, unary signs, `+ - * /` and integer exponents from −12 to 12 with `**`. It uses 28 significant digits, a 256-character expression limit and bounded syntax tree size. For an explicit command the speaker still generates the visible reply.
 

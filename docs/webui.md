@@ -24,6 +24,10 @@ flowchart TD
     A --> UI
 ```
 
+## Interactive messages
+
+The [visual designer](localviz.md) can be changed independently of the three chat roles. Try `/visual rc` with the reference layout, then try another installed model. Verify the link, controls and saved visual again after reopening the chat. The direct `serve` command bypasses these features.
+
 ## Switching test
 
 With the default S24 assignments, send “Hi”, “Explain PWM”, then “Prove the theorem”. Expect 1.5B, 2B and 4B in order. Select Main, assign 4B, apply, reload and send “Hi” again. Confirm the assignment in the menu and the worker alias in Termux. Try Stop during a reply. Inspect the llama.cpp logs for actual HTP usage.

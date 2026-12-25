@@ -20,6 +20,7 @@ from .contracts import ConfigError, RunError, require
 from .launch import expanded, native_command, verify
 from .models import Models
 from .processors import builtins
+from .worker import Worker
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -79,6 +80,9 @@ def parser() -> argparse.ArgumentParser:
     chat = commands.add_parser("chat", help="Interactive chat with in-memory history")
     chat.add_argument("--trace", action="store_true")
     for command in (run, chat):
+        command.add_argument(
+            "--managed", action="store_true", help="Launch and switch native workers automatically"
+        )
         command.add_argument(
             "--speaker", help="Select a configured speaker instead of auto routing"
         )
@@ -254,6 +258,14 @@ async def interact(app: Application, args: argparse.Namespace) -> None:
         history = history[-16:]
 
 
+async def session(app: Application, args: argparse.Namespace):
+    if not args.managed:
+        return await interact(app, args)
+    async with Worker() as worker:
+        app.engine.models.providers["local_chat"] = worker
+        await interact(app, args)
+
+
 def execute(args: argparse.Namespace) -> int:
     deployment = locate(args.deployment, "deployments")
     models = Models(read(deployment))
@@ -298,7 +310,7 @@ def execute(args: argparse.Namespace) -> int:
     else:
         if any(b.target.provider == "demo" for b in models.roles.values()):
             print("Demo binding present · demo roles use deterministic fixtures.", file=sys.stderr)
-        asyncio.run(interact(app, args))
+        asyncio.run(session(app, args))
     return 0
 
 

@@ -93,6 +93,9 @@ class NodeContext(Context):
         if binding is None:
             return False
         target = binding.target
+        probe = getattr(self.engine.models.providers[target.provider], "available", None)
+        if probe is not None:
+            return await probe(binding)
         if target.provider == "local_chat":
             return await advertises_model(target.endpoint, target.key_env, binding.model.alias)
         return True

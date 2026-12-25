@@ -1,0 +1,18 @@
+[
+  {"kind":"plot","title":"Position and slope","data":[[-3,3],["x^2","2*x"]]},
+  {"kind":"surface","title":"Saddle surface","data":[[-3,3],[-3,3],"x^2-y^2"]},
+  {"kind":"rc","title":"Charging a capacitor","data":[10,100,5]},
+  {"kind":"bar","title":"Illustrative bus loads","data":["mA",[["CPU",65],["Radio",120],["Sensors",35]]]},
+  {"kind":"stack","title":"Example RAM allocation","data":["KiB",[["Kernel",8],["Tasks",16],["Free",40]]]},
+  {"kind":"scatter","title":"Sample measurements","data":["t (s)","V",[[0,0],[1,1.8],[2,2.4],[3,2.65]]]},
+  {"kind":"graph","title":"Telemetry fan-out","data":[[["m","MCU",0],["r","Radio",1],["s","Storage",1]],[["m","r"],["m","s"]]]},
+  {"kind":"sequence","title":"Boot sequence","data":[["1","Reset"],["2","Initialize memory"],["3","Run application"]]},
+  {"kind":"timeline","title":"Project milestones (example)","data":[["2026","Prototype"],["2028","Integration"],["2029","Launch"]]},
+  {"kind":"matrix","title":"Knapsack · weights 1 and 2, values 2 and 3","data":[["Empty","+ A","+ B"],["0","1","2","3"],[[0,0,0,0],[0,2,2,2],[0,2,3,5]]]},
+  {"kind":"exchange","title":"TCP handshake","data":[[["a","Client"],["b","Server"]],[["a","b","SYN"],["b","a","SYN + ACK"],["a","b","ACK"]]]},
+  {"kind":"trace","title":"Binary search for 9","data":[["Start with five candidates",[1,3,5,7,9],[0,1,2,3,4]],["5 < 9 · discard the left half and 5",[1,3,5,7,9],[2]],["7 < 9 · move right",[1,3,5,7,9],[3]],["9 found at index 4",[1,3,5,7,9],[4]]]},
+  {"kind":"composition","title":"Spacecraft power path","data":[["solar","Array"],["battery","Storage"],["chip","OBC"]]},
+  {"kind":"scene","title":"System components","data":[["server","Host",100,110],["database","Store",300,110]]},
+  {"kind":"story","title":"Position over time","data":[["Start",[["ball","t = 0 s",60,120]]],["Midpoint",[["ball","t = 1 s",200,120]]],["End",[["ball","t = 2 s",340,120]]]]},
+  {"kind":"motion","title":"Circular orbit · schematic, time compressed","data":[8,[["earth","Earth",200,130],["satellite","Satellite",296,130]],["Satellite","96*(cos(pi*t/4)-1)","-96*sin(pi*t/4)"]]}
+]

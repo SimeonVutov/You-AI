@@ -1,12 +1,14 @@
 import asyncio
 import http.client
 import json
+import re
 import tempfile
 import unittest
 
 from support import profile
 from test_worker import fixture_models
 
+from youai.artifacts import Store
 from youai.config import build
 from youai.gateway import Gateway
 from youai.webchat import Chat
@@ -19,6 +21,7 @@ class WebSession:
         self.worker = Worker(timeout=5)
         self.chat = Chat(build(profile(), self.models), self.worker)
         self.gateway = Gateway(self.chat)
+        self.gateway.store = Store(directory)
         self.server = await asyncio.start_server(self.gateway.handle, "127.0.0.1", 0)
         self.port = self.server.sockets[0].getsockname()[1]
         await self.worker.ensure(self.chat.base)
@@ -63,7 +66,8 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('src="/you-ai.js"', body)
         _, catalog = await self.request("/you-ai/catalog")
         self.assertEqual(set(json.loads(catalog)["speakers"]), {"fast", "main", "reasoning"})
-        self.assertNotIn("specialist", catalog)
+        self.assertNotIn("specialist", json.loads(catalog)["models"])
+        self.assertIn("specialist", json.loads(catalog)["designers"])
         for headers in [{"Origin": "https://test.invalid"}, {"Host": "evil.example"}]:
             status, _ = await self.request("/", headers=headers)
             self.assertEqual(status, 403)
@@ -104,3 +108,45 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             data={"messages": [{"role": "user", "content": [{"type": "image_url"}]}]}
         )
         self.assertEqual(status, 422)
+
+    async def test_visual_designer_is_independent_and_request_local(self):
+        chat = self.web.chat
+        models, mode = chat.selection('{"designer":"advanced","bindings":{"main":"quick"}}')
+        self.assertIsNone(mode)
+        self.assertEqual(models.resolve("specialist").model.alias, "qwen4b")
+        self.assertEqual(models.resolve("assistant").model.alias, "qwen15b")
+        self.assertEqual(chat.models.resolve("specialist").model.alias, "base08b")
+        status, _ = await self.request(data={"messages": []}, choices={"designer": "/tmp/invalid"})
+        self.assertEqual(status, 422)
+
+    async def test_visual_links_stream_restore_and_stay_out_of_context(self):
+        for stream in (False, True):
+            data = {
+                "messages": [{"role": "user", "content": "/visual rc 10 100 5"}],
+                "stream": stream,
+            }
+            status, body = await self.request(data=data, choices={"designer": "@reference"})
+            self.assertEqual(status, 200)
+            path = re.search(r"/you-ai/artifacts/[0-9a-f]{32}", body)[0]
+            self.assertNotIn("r_kohm", body)
+            status, page = await self.request(path)
+            self.assertEqual(status, 200)
+            self.assertIn("Resistance (kΩ)", page)
+            self.assertIn("Content-Security-Policy", page)
+            self.assertNotIn("unsafe-eval", page)
+            self.assertEqual((await self.request(path))[1], page)
+            data["messages"].extend(
+                [
+                    {
+                        "role": "assistant",
+                        "content": f"An RC circuit\n\n[Open interactive visual]({path})",
+                    },
+                    {"role": "user", "content": "What now?"},
+                ]
+            )
+            from youai.webchat import chat_text
+
+            _, inputs = chat_text(data["messages"])
+            self.assertEqual(inputs["history"][-1]["content"], "An RC circuit")
+        for path in ("/you-ai/artifacts/../readme", "/you-ai/artifacts/" + "f" * 32):
+            self.assertEqual((await self.request(path))[0], 404)

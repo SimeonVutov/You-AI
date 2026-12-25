@@ -7,6 +7,7 @@ import json
 from .arithmetic import calculate
 from .contracts import Context, Processor, Registry, RunError, Values, unique_fields
 from .evidence import collect
+from .localviz.pipeline import register as register_visuals
 from .routing import select
 
 
@@ -116,6 +117,7 @@ async def tool_loop(ctx: Context, data: Values, settings: Values) -> Values:
 
 def builtins() -> Registry:
     registry = Registry()
+    register_visuals(registry)
     text = {"text": "text"}
     messages = {"messages": "messages"}
     registry.add("text.normalize@1", Processor(text, text, normalize, retry_safe=True))

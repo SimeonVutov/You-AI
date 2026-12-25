@@ -5,7 +5,7 @@
     let selection = { mode: "auto", bindings: {} };
     const catalog = original("/you-ai/catalog").then(response => response.json());
 
-    const ready = catalog.then(({ speakers, models }) => {
+    const ready = catalog.then(({ speakers, models, designers }) => {
         let saved;
         try {
             saved = JSON.parse(localStorage.getItem(key));
@@ -18,6 +18,9 @@
             if (Object.hasOwn(models, id)) selection.bindings[name] = id;
         }
         if (Object.hasOwn(speakers, saved?.mode)) selection.mode = saved.mode;
+        if (Object.hasOwn(designers, saved?.designer) || saved?.designer === "@reference") {
+            selection.designer = saved.designer;
+        }
     });
 
     window.fetch = async (input, init) => {
@@ -35,7 +38,7 @@
 
     window.addEventListener("DOMContentLoaded", async () => {
         await ready;
-        const { speakers, models } = await catalog;
+        const { speakers, models, designers, designer } = await catalog;
         const host = document.createElement("you-ai-controls");
         const root = host.attachShadow({ mode: "open" });
         document.documentElement.append(host);
@@ -95,7 +98,14 @@
             fields.set(name, dropdown(title(name), options));
         }
 
+        const visual = designer && dropdown("Visual designer", [
+            ["", "Default · " + (designers[designer] ?? "reference layout")],
+            ["@reference", "Reference layout · no designer call"],
+            ...Object.entries(designers)
+        ]);
+
         function fill(current) {
+            if (visual) visual.value = current.designer ?? "";
             mode.value = current.mode;
             for (const [name, field] of fields) {
                 field.value = current.bindings[name] ?? (Object.hasOwn(models, speakers[name]) ? speakers[name] : "");
@@ -123,7 +133,7 @@
                     return;
                 }
             }
-            selection = {mode:mode.value, bindings};
+            selection = {mode:mode.value, bindings, designer:visual?.value ?? ""};
             try {
                 localStorage.setItem(key, JSON.stringify(selection));
             } catch {

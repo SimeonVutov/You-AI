@@ -3,7 +3,7 @@ schema = 1
 entry = "general@1"
 
 [limits]
-deadline = 180
+deadline = 300
 model_calls = 5
 tool_calls = 4
 
@@ -38,10 +38,10 @@ history_pairs = 4
 [pipelines."general@1".nodes.evidence]
 use = "assistant.evidence@1"
 in = { messages = "context.messages", role = "speaker.role" }
-timeout = 40
+timeout = 115
 
 [pipelines."general@1".nodes.evidence.with]
-timeout = 30
+timeout = 105
 max_query = 2048
 
 # Every enabled tool supports /NAME INPUT. Terms also allow a private model
@@ -55,6 +55,16 @@ terms = ["calculate ", "compute ", "evaluate ", "how much is "]
 pipeline = "statistics@1"
 description = "Count words and characters. Send only the exact text to count."
 terms = ["count words", "count characters", "how many words", "how many characters"]
+
+[pipelines."general@1".nodes.evidence.with.tools.visual]
+pipeline = "visual@2"
+original_input = true
+description = "Make an interactive diagram, graph, plot, circuit, timeline, animation or chart. Copy the full original request exactly."
+terms = ["plot ", "visualize ", "visualise ", "diagram", "graph of ", "show me how ", "animate ", "illustrate ", "draw ", "interactive ", "timeline ", "flowchart", "bar chart"]
+
+[pipelines."general@1".nodes.evidence.with.tools.map]
+pipeline = "map@1"
+description = "Plot geographic points supplied as name=latitude,longitude separated by semicolons. Never invent locations."
 
 [pipelines."general@1".nodes.answer]
 use = "model.chat@1"
@@ -76,4 +86,30 @@ outputs = { text = "result.text" }
 
 [pipelines."statistics@1".nodes.result]
 use = "text.stats@1"
+in = { text = "input.text" }
+
+[pipelines."visual@2"]
+inputs = { text = "text" }
+outputs = { text = "compile.text", artifacts = "compile.artifacts" }
+
+[pipelines."visual@2".nodes.prepare]
+use = "localviz.brief@2"
+in = { text = "input.text" }
+with = { author = "assistant", library = "~/.local/share/you-ai/briefs" }
+
+[pipelines."visual@2".nodes.select]
+use = "localviz.design@2"
+in = { brief = "prepare.brief", fallback = "prepare.fallback" }
+with = { designer = "specialist", wait = 35 }
+
+[pipelines."visual@2".nodes.compile]
+use = "localviz.compile@2"
+in = { brief = "prepare.brief", design = "select.design" }
+
+[pipelines."map@1"]
+inputs = { text = "text" }
+outputs = { text = "draw.text", artifacts = "draw.artifacts" }
+
+[pipelines."map@1".nodes.draw]
+use = "atlas.points@1"
 in = { text = "input.text" }

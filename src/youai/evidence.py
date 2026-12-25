@@ -80,7 +80,16 @@ async def decide(ctx: Context, role: str, text: str, settings: Values) -> list[t
             {"role": "user", "content": text},
         ],
     )
-    return parse_requests(raw, catalog, limit, settings["max_query"])
+    requests = parse_requests(raw, catalog, limit, settings["max_query"])
+    accepted = []
+    for name, query in requests:
+        if tools[name].get("original_input"):
+            if len(text) > settings["max_query"]:
+                raise RunError("Request too long to forward")
+            query = text
+        if (name, query) not in accepted:
+            accepted.append((name, query))
+    return accepted
 
 
 async def invoke(ctx: Context, name: str, query: str, target: str) -> Values:

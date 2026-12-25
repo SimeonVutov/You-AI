@@ -76,9 +76,13 @@ def validate_catalog(node: Node, plans: dict[str, Plan]) -> None:
         require(IDENTIFIER.fullmatch(name), f"Invalid tool name {name}")
         fields = {"pipeline", "description"}
         if node.use == "assistant.evidence@1":
-            fields.update({"terms", "enabled"})
+            fields.update({"terms", "enabled", "original_input"})
             table(tool, name)
             require(type(tool.get("enabled", True)) is bool, f"{name}: expected enabled flag")
+            require(
+                type(tool.get("original_input", False)) is bool,
+                f"{name}: expected original_input flag",
+            )
             terms = tool.get("terms", [])
             require(
                 isinstance(terms, list) and all(isinstance(t, str) and t.strip() for t in terms),
@@ -111,6 +115,14 @@ def validate_builtins(plans: dict[str, Plan], entry: str, models: Models) -> Non
     for plan in plans.values():
         for node in plan.nodes.values():
             options = node.settings
+            if node.use == "localviz.brief@2":
+                models.resolve(options["author"])
+                require(node.resource is None, "Brief authors lease the deployment resource")
+            if node.use == "localviz.design@2":
+                require(node.resource is None, "Designers lease the deployment resource")
+                integer(options["wait"], 1, node.timeout, node.name + ".wait")
+                role = options["designer"]
+                require(not role or IDENTIFIER.fullmatch(role), "Invalid designer role")
             if node.use == "model.select@1":
                 validate_selector(options, models)
             if node.use in ("model.chat@1", "assistant.evidence@1") and "role" in node.inputs:

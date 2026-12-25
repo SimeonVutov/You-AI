@@ -45,6 +45,35 @@ async def run():
                 await page.locator("#reset").click()
                 await page.locator("#apply").click()
                 assert "qwen15b" in await submit()
+                await page.locator("#open").click()
+                await page.get_by_label("Visual designer").select_option("@reference")
+                await page.locator("#apply").click()
+
+                # Simulate the native Markdown renderer, then re-create its link on reload.
+                url = await page.evaluate("""async () => {
+                    const reply=await fetch('/v1/chat/completions',{
+                        method:'POST',headers:{'Content-Type':'application/json'},
+                        body:JSON.stringify({messages:[{role:'user', content:'/visual rc'}]})
+                    });
+                    const text=(await reply.json()).choices[0].message.content;
+                    return text.match(/\\/you-ai\\/artifacts\\/[0-9a-f]{32}/)[0];
+                }""")
+                for _ in range(2):
+                    await page.evaluate(
+                        """url=>{
+                        const a=document.createElement('a');
+                        a.href=url;
+                        a.textContent='Open interactive visual';
+                        document.body.append(a);
+                    }""",
+                        url,
+                    )
+                    frame = page.frame_locator("iframe")
+                    await frame.get_by_role("heading", name="RC transient").wait_for()
+                    before = await frame.locator(".lv-info").first.inner_text()
+                    await frame.locator("input").first.press("ArrowRight")
+                    assert before != await frame.locator(".lv-info").first.inner_text()
+                    await page.reload()
                 assert not errors, errors
                 await browser.close()
         finally:

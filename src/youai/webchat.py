@@ -81,18 +81,42 @@ class Chat:
             for name, binding in self.models.roles.items()
             if binding.target == self.base.target and installed(binding)
         }
+        designers = {
+            node.settings["designer"]
+            for plan in app.engine.plans.values()
+            for node in plan.nodes.values()
+            if node.use == "localviz.design@2"
+        }
+        self.designer = next(iter(designers)) if len(designers) == 1 else ""
+        if self.designer in self.speakers.values() or any(
+            node.use == "localviz.brief@2" and node.settings["author"] == self.designer
+            for plan in app.engine.plans.values()
+            for node in plan.nodes.values()
+        ):
+            # A shared role is configured in TOML. Never change the speaker as a side effect.
+            self.designer = ""
+        self.designers = {
+            name: binding.model.alias
+            for name, binding in self.models.roles.items()
+            if self.designer
+            and installed(binding)
+            and binding.target.provider == "local_chat"
+            and not binding.target.key_env
+        }
         self.status = "Ready"
 
     def catalog(self):
         return {
             "speakers": self.speakers,
             "models": self.choices,
+            "designers": self.designers,
+            "designer": self.designer,
             "default": self.default,
         }
 
     def selection(self, raw):
         config = json.loads(raw, object_pairs_hook=unique_fields)
-        if not isinstance(config, dict) or set(config) - {"mode", "bindings"}:
+        if not isinstance(config, dict) or set(config) - {"mode", "bindings", "designer"}:
             raise RunError("Invalid selection")
         mode = config.get("mode", "auto")
         bindings = config.get("bindings", {})
@@ -108,6 +132,16 @@ class Chat:
             if name not in self.speakers or not isinstance(role, str) or role not in self.choices:
                 raise RunError("Select an installed model from the menu")
             models.roles[self.speakers[name]] = self.models.resolve(role)
+        designer = config.get("designer", "")
+        if not isinstance(designer, str):
+            raise RunError("Expected a visual designer ID")
+        if designer:
+            if self.designer and designer == "@reference":
+                models.roles.pop(self.designer, None)
+            elif designer in self.designers:
+                models.roles[self.designer] = self.models.resolve(designer)
+            else:
+                raise RunError("Unknown visual designer")
         return models, None if mode == "auto" else mode
 
     async def answer(self, request, raw, emit):
@@ -123,7 +157,9 @@ class Chat:
         async def generate(binding, messages, delta):
             # Planning receives its own short instructions. Apply WebUI preferences
             # to the answer, without changing the configured tool allowlist.
-            if messages[0]["content"].startswith("Evidence selection v1."):
+            if messages[0]["content"].startswith(
+                ("Evidence selection v1.", "Visual brief v1.", "You are LocalViz,")
+            ):
                 return await self.worker(binding, messages, delta)
             if system:
                 messages = [
@@ -146,6 +182,8 @@ class Chat:
                 self.status = f"{event['speaker'].title()} · {alias}"
                 if event["source"] == "fallback":
                     self.status += " (fallback)"
+            elif event["event"] == "visual.designed":
+                self.status += " · Visuals by " + models.resolve(event["role"]).model.alias
             elif event["event"] == "notice":
                 self.status = event["message"]
             emit(event)

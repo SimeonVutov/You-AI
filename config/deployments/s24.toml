@@ -17,6 +17,20 @@ resource = "htp"
 endpoint = "http://127.0.0.1:8084"
 command = ["~/bin/npu-run", "llama-server"]
 
+[models.qwen15b]
+path = "~/ai/models/qwen2.5-1.5b.gguf"
+alias = "Fast-Qwen2.5-1.5B"
+args = [
+  "--device", "HTP0", "-ngl", "99", "-c", "8192", "-b", "128", "-ub", "128",
+  "-t", "4", "-tb", "4", "-ctk", "f16", "-ctv", "f16", "--parallel", "1",
+  "--jinja", "--reasoning", "off", "--reasoning-budget", "0", "-n", "2048"
+]
+
+[roles.quick]
+model = "qwen15b"
+target = "phone"
+max_tokens = 2048
+
 [models.qwen2b]
 path = "~/ai/models/qwen3.5-2b.gguf"
 alias = "Balanced-Qwen3.5-2B"

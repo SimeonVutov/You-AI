@@ -73,12 +73,29 @@ class CliTests(unittest.TestCase):
         )
         for expected in [
             "second · turn 1] one",
-            "echo · turn 2] two",
+            "small · turn 2] two",
             "second · turn 3] three",
             "echo · turn 4] four",
         ]:
             self.assertIn(expected, output)
         command("run", "--speaker", "missing", "hello", expected=2)
+
+    def test_register_gguf_and_bind(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            deployment = Path(tmp) / "local.toml"
+            deployment.write_bytes((ROOT / "config/deployments/s24.toml").read_bytes())
+            args = ["--deployment", str(deployment)]
+            model = Path(tmp) / "test model.gguf"
+            model.write_bytes(b"GGUFtest")
+            command(*args, "model-add", "large", str(model), "--sha256", "0" * 64, expected=2)
+            digest = command(*args, "model-add", "large", str(model)).strip()
+            self.assertEqual(len(digest), 64)
+            command(*args, "model-add", "large", str(model), expected=2)
+            plan = command(*args, "--bind", "assistant=large", "plan")
+            self.assertIn(str(model), plan)
+            self.assertIn("--device HTP0", plan)
+            model.write_bytes(b"GGUFchanged")
+            command(*args, "verify", "--role", "large", expected=2)
 
     def test_strip_terminal_controls(self):
         self.assertNotIn("\x1b", command("run", "test\x1b[34m"))

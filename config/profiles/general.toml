@@ -20,10 +20,11 @@ use = "model.select@1"
 in = { text = "clean.text" }
 
 [pipelines."general@1".nodes.speaker.with]
-default = "fast"
-speakers = { fast = "assistant", deliberate = "advanced" }
+default = "main"
+speakers = { fast = "quick", main = "assistant", reasoning = "advanced", deliberate = "advanced" }
 rules = [
-  { terms = ["prove ", "proof of", "architecture review", "review this architecture"], speaker = "deliberate" },
+  { terms = ["prove ", "proof of", "architecture review", "review this architecture", "derive ", "step by step", "solve the integral"], speaker = "reasoning" },
+  { prefixes = ["hello", "hi", "hey", "thanks", "thank you", "define", "translate", "quick answer"], max_words = 12, speaker = "fast" },
 ]
 
 [pipelines."general@1".nodes.context]

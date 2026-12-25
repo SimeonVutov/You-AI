@@ -30,7 +30,7 @@ class ExecutionTests(unittest.IsolatedAsyncioTestCase):
             },
             events.append,
         )
-        self.assertEqual(result["text"], "[demo · echo · turn 2] hello")
+        self.assertEqual(result["text"], "[demo · small · turn 2] hello")
         self.assertEqual(result["text"], "".join(e.get("text", "") for e in events))
         self.assertEqual([e["seq"] for e in events], list(range(1, len(events) + 1)))
 

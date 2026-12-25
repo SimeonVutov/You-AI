@@ -41,6 +41,21 @@ class GeneralTests(unittest.IsolatedAsyncioTestCase):
     def events_for(self, kind):
         return [event for event in self.events if event["event"] == kind]
 
+    async def test_three_routes_and_precedence(self):
+        for question, speaker in [
+            ("Hi!", "fast"),
+            ("Define PWM", "fast"),
+            ("History of PWM", "main"),
+            ("Hi, prove the identity", "reasoning"),
+            ("Translate " + "word " * 13, "main"),
+            ("Explain PWM", "main"),
+        ]:
+            with self.subTest(question=question):
+                await self.turn(question)
+                self.assertEqual(self.events_for("speaker.selected")[0]["speaker"], speaker)
+        await self.turn("Hi", speaker="main")
+        self.assertEqual(self.events_for("speaker.selected")[0]["role"], "assistant")
+
     async def test_plain_explicit_and_suggested_cost(self):
         for text, expected, models, tools in [
             ("hello", "turn 1] hello", 1, 0),

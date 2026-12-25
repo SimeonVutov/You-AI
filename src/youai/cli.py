@@ -14,6 +14,7 @@ import tomllib
 from pathlib import Path
 
 from . import __version__
+from .catalog import add_model, load_registered
 from .config import Application, build, load_plugins, read
 from .contracts import ConfigError, RunError, require
 from .launch import expanded, native_command, verify
@@ -60,6 +61,13 @@ def parser() -> argparse.ArgumentParser:
     ):
         command = commands.add_parser(name, help=description)
         command.add_argument("--role", default="assistant")
+    add = commands.add_parser("model-add", help="Register an existing GGUF in place")
+    add.add_argument("name")
+    add.add_argument("file", type=Path)
+    add.add_argument(
+        "--like", default="assistant", help="Copy launch settings from a deployment role"
+    )
+    add.add_argument("--sha256", default="", help="Expected file checksum")
     run = commands.add_parser("run", help="Run one turn")
     inputs = run.add_mutually_exclusive_group(required=True)
     inputs.add_argument("message", nargs="?", help="Message text")
@@ -247,7 +255,12 @@ async def interact(app: Application, args: argparse.Namespace) -> None:
 
 
 def execute(args: argparse.Namespace) -> int:
-    models = Models(read(locate(args.deployment, "deployments")))
+    deployment = locate(args.deployment, "deployments")
+    models = Models(read(deployment))
+    if args.action == "model-add":
+        print(add_model(models, deployment, args.name, args.file, args.like, args.sha256))
+        return 0
+    load_registered(models, deployment)
     original = models.roles.copy()
     for binding in args.bind:
         left, sep, right = binding.partition("=")

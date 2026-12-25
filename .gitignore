@@ -11,6 +11,7 @@ build/
 .env.*
 config/local/
 *.local.toml
+*.toml.models/
 local/
 models/
 weights/

@@ -8,6 +8,13 @@ cpu = 2
 provider = "demo"
 resource = "cpu"
 
+[models.small]
+alias = "small"
+
+[roles.quick]
+model = "small"
+target = "fixture"
+
 [models.echo]
 alias = "echo"
 

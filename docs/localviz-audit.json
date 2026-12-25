@@ -65,5 +65,55 @@
     "test_metadata.jsonl": "d19781ccc3dd86e1a25babadc00c2084d9a986cc099024ff35e40790b6d43b89",
     "test.jsonl": "1e6737a0aeb13ae707c23fafefdd1acd151860a0dc9e42e89755a37d8ae241ed"
   },
+  "review": [
+    [
+      "train",
+      5690,
+      "eb6e58a37d02ef26",
+      "biology/dna-rna",
+      "coincident text",
+      [
+        100.0,
+        49
+      ],
+      [
+        "A",
+        "T"
+      ]
+    ],
+    [
+      "train",
+      5690,
+      "eb6e58a37d02ef26",
+      "biology/dna-rna",
+      "coincident text",
+      [
+        100.0,
+        136
+      ],
+      [
+        "C",
+        "G"
+      ]
+    ],
+    [
+      "train",
+      5690,
+      "eb6e58a37d02ef26",
+      "biology/dna-rna",
+      "coincident text",
+      [
+        100.0,
+        223
+      ],
+      [
+        "A",
+        "T"
+      ]
+    ]
+  ],
+  "flags": {
+    "plot or scatter focus requested": 806
+  },
   "issues": []
 }

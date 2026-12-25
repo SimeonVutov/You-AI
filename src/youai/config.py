@@ -94,7 +94,14 @@ def validate_catalog(node: Node, plans: dict[str, Plan]) -> None:
         require(isinstance(target, str) and target in plans, f"{name}: unknown tool pipeline")
         sub = plans[target]
         require(
-            sub.inputs == sub.outputs == {"text": "text"},
+            sub.inputs == {"text": "text"}
+            and (
+                sub.outputs == {"text": "text"}
+                or (
+                    node.use == "assistant.evidence@1"
+                    and sub.outputs == {"text": "text", "artifacts": "list"}
+                )
+            ),
             f"{name}: tools require text -> text",
         )
         validate_tool_target(name, sub, plans)

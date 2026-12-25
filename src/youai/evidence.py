@@ -3,6 +3,7 @@
 import asyncio
 import json
 
+from .artifacts import serialize
 from .contracts import Context, LimitError, RunError, Values, unique_fields
 
 
@@ -86,6 +87,11 @@ async def invoke(ctx: Context, name: str, query: str, target: str) -> Values:
     ctx.event("tool.request", tool=name)
     try:
         output = await ctx.call(target, {"text": query})
+        artifacts = output.get("artifacts", [])
+        if len(artifacts) > 2:
+            raise RunError("Too many artifacts")
+        for item in artifacts:
+            serialize(item)
         if len(output["text"]) > 8192:
             raise RunError("Evidence too large")
     except LimitError:
@@ -94,6 +100,8 @@ async def invoke(ctx: Context, name: str, query: str, target: str) -> Values:
         ctx.event("notice", message=f"{name} failed. Continuing without its result.")
         return {"tool": name, "status": "failed"}
 
+    for item in artifacts:
+        ctx.event("artifact.ready", artifact=item)
     ctx.event("tool.done", tool=name)
     return {"tool": name, "query": query, "value": output["text"]}
 

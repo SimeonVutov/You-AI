@@ -14,6 +14,7 @@ import tomllib
 from pathlib import Path
 
 from . import __version__
+from .artifacts import Store
 from .catalog import add_model, load_registered
 from .config import Application, build, load_plugins, read
 from .contracts import ConfigError, RunError, require
@@ -83,6 +84,9 @@ def parser() -> argparse.ArgumentParser:
     chat = commands.add_parser("chat", help="Interactive chat with in-memory history")
     chat.add_argument("--trace", action="store_true")
     for command in (run, chat):
+        command.add_argument(
+            "--artifact-dir", type=Path, help="Export offline interactive HTML here"
+        )
         command.add_argument(
             "--managed", action="store_true", help="Launch and switch native workers automatically"
         )
@@ -170,6 +174,22 @@ async def run_turn(
         nonlocal streamed
         if events:
             print(json.dumps(event, ensure_ascii=False), flush=True)
+        if event["event"] == "artifact.ready":
+            item = event["artifact"]
+            event = {**event, "artifact": item["type"]}
+            if args.artifact_dir:
+                try:
+                    path = Store(args.artifact_dir).save(item, html=True)
+                    print(terminal_text(str(path)), file=sys.stderr)
+                except (OSError, RunError) as exc:
+                    print(terminal_text(f"Cannot save visual: {exc}"), file=sys.stderr)
+            elif not events:
+                print(
+                    terminal_text(
+                        f"Visual: {item['spec']['title']} · use --artifact-dir to export"
+                    ),
+                    file=sys.stderr,
+                )
         if event["event"] == "text.delta" and not events:
             streamed = True
             print(terminal_text(event["text"]), end="", flush=True)

@@ -5,6 +5,7 @@ import json
 import math
 from dataclasses import replace
 
+from .artifacts import LINK
 from .config import Application
 from .contracts import RunError, require, unique_fields
 from .worker import Worker, installed
@@ -39,6 +40,8 @@ def chat_text(messages):
             content = "\n".join(part["text"] for part in content)
         if not isinstance(content, str) or row.get("tool_calls"):
             raise RunError("Only plain text and text attachments are supported")
+        if row["role"] == "assistant":
+            content = LINK.sub("", content).strip()
         if row["role"] == "system":
             if history:
                 raise RunError("System instructions must precede conversation history")

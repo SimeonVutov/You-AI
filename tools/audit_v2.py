@@ -30,6 +30,8 @@ def audit(root, training=None):
     kinds = Counter()
     decisions = Counter()
     issues = []
+    review = []
+    flags = Counter()
     repeated = defaultdict(set)
     splits = Counter()
     targets = Counter()
@@ -81,6 +83,10 @@ def audit(root, training=None):
                     for p, s in zip(design["panels"], panels, strict=True):
                         v = brief["views"][p["view"]]
                         kinds[v["kind"]] += 1
+                        if p["annotation"] == "none" and v.get("note"):
+                            flags["none with visible source note"] += 1
+                        if p["focus"] != "none" and v["kind"] in {"plot", "scatter"}:
+                            flags["plot or scatter focus requested"] += 1
                         require(len(j(s).encode()) <= 600000, "size")
                         require(v.get("note", "") in s.get("caption", ""), "missing note")
                         if "story" in s:
@@ -92,6 +98,22 @@ def audit(root, training=None):
                         if s["viz"] == "scene":
                             for frame in s.get("story", [s]):
                                 texts = [o for o in frame["objects"] if o["type"] == "text"]
+                                positions = defaultdict(list)
+                                for t in texts:
+                                    positions[round(t["x"], 2), round(t["y"], 2)].append(t["text"])
+                                for pos, labels in positions.items():
+                                    if len(labels) > 1:
+                                        review.append(
+                                            (
+                                                split,
+                                                index,
+                                                key,
+                                                row["family"],
+                                                "coincident text",
+                                                pos,
+                                                labels,
+                                            )
+                                        )
                                 if any(
                                     not (0 <= o["x"] <= s["width"] and 0 <= o["y"] <= s["height"])
                                     for o in texts
@@ -152,6 +174,8 @@ def audit(root, training=None):
         numeric_records=sum(families.values()),
         numeric_families=families,
         sha256=hashes,
+        review=review,
+        flags=flags,
         issues=issues,
     )
 

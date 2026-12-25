@@ -134,3 +134,47 @@
         };
     });
 })();
+
+// Observe only artifact links. Native Markdown and history remain in charge.
+(() => {
+    const selector = 'a[href*="/you-ai/artifacts/"]';
+    const frames = new WeakMap();
+
+    function embed(link) {
+        const url = new URL(link.href, location.href);
+        const previous = frames.get(link);
+        if (previous?.isConnected && previous.src === url.href) return;
+        previous?.remove();
+
+        if (url.origin !== location.origin ||
+            !/^\/you-ai\/artifacts\/[0-9a-f]{32}$/.test(url.pathname) ||
+            url.search || url.hash) return;
+
+        const frame = document.createElement("iframe");
+        frame.title = "Interactive visual";
+        frame.loading = "lazy";
+        frame.sandbox = "allow-scripts";
+        frame.style.cssText = "display:block;width:100%;height:min(68vh,620px);border:0";
+        frame.src = url.pathname;
+        link.after(frame);
+        frames.set(link, frame);
+    }
+
+    function scan(node) {
+        if (node.nodeType !== 1) return;
+        if (node.matches(selector)) embed(node);
+        node.querySelectorAll(selector).forEach(embed);
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        scan(document.body);
+        new MutationObserver(changes => {
+            for (const change of changes) {
+                if (change.type === "attributes" && change.target.tagName === "A") {
+                    embed(change.target);
+                }
+                change.addedNodes.forEach(scan);
+            }
+        }).observe(document.body, { childList: true, subtree: true, attributeFilter: ["href"] });
+    });
+})();

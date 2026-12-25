@@ -11,6 +11,7 @@ import uuid
 from http import HTTPStatus
 from pathlib import Path
 
+from .artifacts import PREFIX, Anchors, Store
 from .contracts import MAX_BYTES, RunError, require, unique_fields
 from .transport import validate_endpoint
 from .webchat import Chat
@@ -55,17 +56,20 @@ def frontend(endpoint, path, body=None):
         conn.close()
 
 
-def send(writer, status, mime, body=None):
+def send(writer, status, mime, body=None, *, artifact=False):
     head = [
         f"HTTP/1.1 {status} {HTTPStatus(status).phrase}",
         "Connection: close",
         "Cache-Control: no-store",
         "X-Content-Type-Options: nosniff",
-        "X-Frame-Options: DENY",
+        "X-Frame-Options: SAMEORIGIN" if artifact else "X-Frame-Options: DENY",
         "Cross-Origin-Opener-Policy: same-origin",
         "Cross-Origin-Embedder-Policy: credentialless",
         f"Content-Type: {mime}",
     ]
+    if artifact:
+        head.append("Content-Security-Policy: sandbox allow-scripts; frame-ancestors 'self'")
+        head.append("Referrer-Policy: no-referrer")
     if body is not None:
         head.append(f"Content-Length: {len(body)}")
     writer.write(("\r\n".join(head) + "\r\n\r\n").encode() + (body or b""))
@@ -81,7 +85,9 @@ def error(writer, status, message):
     )
 
 
-async def completion(chat, request, choices, writer):
+async def completion(chat, request, choices, writer, store):
+    anchors = Anchors()
+    failed = False
     streaming = request.get("stream") is True
     meta = {"id": "chatcmpl-" + uuid.uuid4().hex, "created": int(time.time()), "model": "You-AI"}
     sent = False
@@ -95,7 +101,12 @@ async def completion(chat, request, choices, writer):
         writer.write(b"data: " + encode(data) + b"\n\n")
 
     def emit(event):
-        nonlocal sent
+        nonlocal sent, failed
+        if event["event"] == "artifact.ready":
+            try:
+                anchors.add(store.save(event["artifact"]).stem)
+            except (OSError, ValueError, RunError):
+                failed = True
         if event["event"] == "model.queued":
             meta["model"] = chat.models.models[event["model"]].alias
         if streaming and event["event"] == "text.delta":
@@ -103,7 +114,7 @@ async def completion(chat, request, choices, writer):
                 send(writer, 200, "text/event-stream; charset=utf-8")
                 sent = True
                 chunk({"role": "assistant"})
-            chunk({"content": event["text"]})
+            chunk({"content": anchors.feed(event["text"])})
 
     try:
         output = await chat.answer(request, choices, emit)
@@ -114,11 +125,17 @@ async def completion(chat, request, choices, writer):
         else:
             error(writer, 422, str(exc))
         return
-    message = {"role": "assistant", "content": output["text"]}
+    body = output["text"] if sent else anchors.feed(output["text"])
+    suffix = anchors.finish()
+    if failed:
+        suffix += "\n\n*Could not save an interactive visual.*"
+    message = {"role": "assistant", "content": body + suffix}
     if streaming:
         if not sent:
             send(writer, 200, "text/event-stream")
             chunk(message)
+        elif suffix:
+            chunk({"content": suffix})
         chunk({}, "stop")
         writer.write(b"data: [DONE]\n\n")
     else:
@@ -139,12 +156,19 @@ async def completion(chat, request, choices, writer):
 class Gateway:
     def __init__(self, chat):
         self.chat = chat
+        self.store = Store()
         self.busy = False
         self.handlers = set()
         self.cache = {}
 
     async def get(self, path, writer):
-        if path == "/you-ai.js":
+        if path.startswith(PREFIX):
+            try:
+                page = self.store.load(path.removeprefix(PREFIX))
+            except (ValueError, RunError, RecursionError, OSError):
+                return error(writer, 404, "Visual no longer available")
+            send(writer, 200, "text/html; charset=utf-8", page, artifact=True)
+        elif path == "/you-ai.js":
             send(
                 writer,
                 200,
@@ -238,7 +262,7 @@ class Gateway:
             return error(writer, 429, "A turn is already running")
         self.busy = True
         choices = headers.get("x-you-ai", "{}")
-        turn = asyncio.create_task(completion(self.chat, body, choices, writer))
+        turn = asyncio.create_task(completion(self.chat, body, choices, writer, self.store))
         closed = asyncio.create_task(reader.read(1))
         try:
             await asyncio.wait([turn, closed], return_when=asyncio.FIRST_COMPLETED)

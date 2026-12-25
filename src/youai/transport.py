@@ -133,6 +133,7 @@ async def completion(
     messages: list[dict],
     max_tokens: int,
     delta: Callable[[str], None],
+    options: dict | None = None,
 ) -> str:
     host, port = validate_endpoint(endpoint)
     headers = {
@@ -146,7 +147,13 @@ async def completion(
             raise RunError(f"Missing environment variable {key_env}")
         headers["Authorization"] = "Bearer " + secret
     body = json.dumps(
-        {"model": alias, "messages": messages, "stream": True, "max_tokens": max_tokens},
+        {
+            **(options or {}),
+            "model": alias,
+            "messages": messages,
+            "stream": True,
+            "max_tokens": max_tokens,
+        },
         ensure_ascii=False,
     ).encode()
     if len(body) > MAX_BYTES:

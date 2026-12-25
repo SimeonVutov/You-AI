@@ -46,7 +46,13 @@ class Worker:
         self.process = None
 
     async def ensure(self, binding: Binding):
-        if self.active == binding and self.process and self.process.returncode is None:
+        if (
+            self.active
+            and self.active.target == binding.target
+            and self.active.model == binding.model
+            and self.process
+            and self.process.returncode is None
+        ):
             return
 
         # Validate replacements before releasing a working model. Hashing large
@@ -89,7 +95,7 @@ class Worker:
             if self.active is None:
                 await self.stop()
 
-    async def __call__(self, binding, messages, delta):
+    async def __call__(self, binding, messages, delta, *, options=None):
         async with self.lock:
             await self.ensure(binding)
             return await completion(
@@ -99,6 +105,7 @@ class Worker:
                 messages,
                 binding.max_tokens,
                 delta,
+                options,
             )
 
     async def __aenter__(self):

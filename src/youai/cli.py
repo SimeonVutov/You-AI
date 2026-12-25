@@ -17,6 +17,7 @@ from . import __version__
 from .catalog import add_model, load_registered
 from .config import Application, build, load_plugins, read
 from .contracts import ConfigError, RunError, require
+from .gateway import serve
 from .launch import expanded, native_command, verify
 from .models import Models
 from .processors import builtins
@@ -62,6 +63,8 @@ def parser() -> argparse.ArgumentParser:
     ):
         command = commands.add_parser(name, help=description)
         command.add_argument("--role", default="assistant")
+    web = commands.add_parser("webui", help="Run the managed native WebUI with model controls")
+    web.add_argument("--port", type=int, default=8079)
     add = commands.add_parser("model-add", help="Register an existing GGUF in place")
     add.add_argument("name")
     add.add_argument("file", type=Path)
@@ -299,7 +302,9 @@ def execute(args: argparse.Namespace) -> int:
             )
         return 0
     app = build(read(locate(args.profile, "profiles")), models, registry)
-    if args.action == "graph":
+    if args.action == "webui":
+        asyncio.run(serve(app, args.port))
+    elif args.action == "graph":
         print(graph(app))
     elif args.action in ("validate", "doctor"):
         print(
@@ -326,5 +331,5 @@ def main() -> int:
     except RunError as exc:
         print(f"Execution error: {exc}", file=sys.stderr)
         return 5
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, asyncio.CancelledError):
         return 130

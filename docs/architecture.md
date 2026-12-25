@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Pipeline syntax](pipelines.md) · [Models](models.md)
 
-A profile defines the work. A deployment decides which models and resources perform it. The two can evolve independently. The [general profile](general.md) selects the `assistant` or `advanced` role. Both use the same history and tool policy.
+A profile defines the work. A deployment decides which models and resources perform it. The two can evolve independently. The [general profile](general.md) selects `quick`, `assistant` or `advanced`. They share the same history and tool policy.
 
 ```mermaid
 flowchart TD
@@ -57,4 +57,4 @@ An absent value can flow only into an optional port. A bad output fails validati
 | [routing](../src/youai/routing.py) and [evidence](../src/youai/evidence.py) | Speaker selection and optional tool requests |
 | [models](../src/youai/models.py), [transport](../src/youai/transport.py), [launch](../src/youai/launch.py) | Roles, local HTTP and native server plans |
 
-The current CLI does not manage persistent workers, an HTTP gateway, a media store, sandboxed code or automatic model switching. Those can grow around the same contracts.
+The [gateway](../src/youai/gateway.py) adapts native chat requests through [webchat](../src/youai/webchat.py). Each turn uses a private copy of the role map. The [worker](../src/youai/worker.py) keeps a single process across turns. A switch stops the previous child before launching the replacement. See [managed WebUI](webui.md).

@@ -28,20 +28,21 @@ bash bin/you-ai run "Calculate 3300 / 1000" --events
 bash bin/you-ai chat
 ```
 
-Inside chat, try `/pin deliberate`, send a message, then try `/as fast hello`. The next turn returns to the pin. `/pin auto` restores routing rules. `/clear` resets history. `/quit` ends the session.
+Inside chat, try `/pin reasoning`, send a message, then try `/as fast hello`. The next turn returns to the pin. `/pin auto` restores routing rules. `/clear` resets history. `/quit` ends the session.
 
-The demo echoes ordinary text and scripts decisions for “Calculate …” and “Count words in …”. For actual answers, [connect a local server](models.md). The CLI and Python API run the graph. The native WebUI still calls its server directly.
+The demo echoes ordinary text and scripts decisions for “Calculate …” and “Count words in …”. For actual answers, [connect a local server](models.md). The CLI, Python API and [managed WebUI](webui.md) run the graph. The standalone server is available through `serve`.
 
 ## Configure speakers
 
-Edit `nodes.speaker.with` in a copy of the profile. A one-turn choice wins over a chat pin, then the first matching rule wins, then the default. Terms match case-insensitive substrings. Labels are configurable. The deployment controls model bindings and inference flags.
+Edit `nodes.speaker.with` in a copy of the profile. A one-turn choice wins over a chat pin, then the first matching rule wins, then the default. Use `terms` for case-insensitive substrings or `prefixes` for phrases at the beginning of a message. The optional `max_words` limits the length of a match. Labels are configurable. The deployment controls model bindings and inference flags.
 
 | Speaker | Role | Demo | S24 |
 |---|---|---|---|
-| fast | assistant | echo | 2B |
-| deliberate | advanced | second | 4B |
+| fast | quick | small | 1.5B |
+| main | assistant | echo | 2B |
+| reasoning | advanced | second | 4B |
 
-The default role must exist. Optional local HTTP roles need an exact advertised alias at `/v1/models`. For an unavailable optional role, automatic selection emits a notice and uses the default. Explicit selection reports an error. Start or change servers yourself. A model failure during generation stops the turn.
+Main is the default. The older `deliberate` label still works in the CLI. The managed worker checks for installed files, then checks the advertised alias at launch. In external-server mode optional HTTP roles need an exact advertised alias at `/v1/models`. For an unavailable optional role, automatic selection emits a notice and uses the default. Explicit selection reports an error. Use `chat --managed` for automatic worker switching. A model failure during generation stops the turn.
 
 ## Configure capabilities
 

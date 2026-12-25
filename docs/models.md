@@ -4,6 +4,26 @@
 
 A **model** identifies the weights or server alias. A **target** describes the provider, endpoint and shared resource. A **role** binds them for the pipeline. Two roles can share one server or call separate servers.
 
+## Register a local GGUF
+
+Place the GGUF in your model directory. Use a short identifier and the actual file path. For example, on the S24 with a file called `candidate.gguf`, run
+
+```bash
+bash bin/you-ai --deployment s24 model-add candidate ~/ai/models/candidate.gguf --like assistant
+bash bin/you-ai --deployment s24 plan --role candidate
+bash bin/you-ai --deployment s24 models
+```
+
+The command references the file in place, checks its GGUF signature and records a SHA-256 digest. Supply `--sha256` with a trusted upstream digest to check the download. It refuses to overwrite an existing registration. The private JSON registration lives beside the deployment, e.g. `config/deployments/s24.toml.models/candidate.json`, ignored by Git. Removing that record unregisters the model. Restart the gateway to reload registrations. The model will be available for each speaker in the menu.
+
+`--like assistant` inherits that role's server, resource and inference flags. A checksum cannot establish whether a larger model fits, how its template behaves or whether it offloads to HTP. For different flags, use a custom deployment. To change the initial Main model run
+
+```bash
+bash bin/you-ai --deployment s24 --bind assistant=candidate webui
+```
+
+For a managed CLI session, use `bash bin/you-ai --deployment s24 chat --managed --trace`. The external mode below works for servers you operate separately.
+
 ## Connect an existing server
 
 The `local_chat` provider sends streamed requests to `/v1/chat/completions`. Set the origin and server alias below to match a running server. Literal loopback HTTP origins with an explicit port are supported. The adapter rejects redirects, hostnames and remote IPs.
@@ -80,7 +100,7 @@ max_tokens = 1024
 bash bin/you-ai --deployment config/local/laptop.toml --profile examples/routing.toml run "Review this statement" --trace
 ```
 
-For a temporary replacement, `--bind assistant=reviewer` borrows the reviewer's full binding. The CLI does not start or switch servers automatically. If only one model fits, assign both roles to the same target and alias or keep review disabled.
+For a temporary replacement, `--bind assistant=reviewer` borrows the reviewer's full binding. In external mode you manage both servers. If only one model fits, assign both roles to the same target and alias or keep review disabled.
 
 ## Add a different backend
 

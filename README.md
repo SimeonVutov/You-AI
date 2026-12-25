@@ -42,11 +42,19 @@ The demo uses a deterministic stand-in for the model. The pipeline, tool dispatc
 ```bash
 bash bin/you-ai chat
 bash bin/you-ai run "Calculate (24 + 8) * 2" --trace
-bash bin/you-ai run "Review this architecture" --speaker deliberate
+bash bin/you-ai run "Review this architecture" --speaker reasoning
 bash bin/you-ai --deployment s24 plan
 ```
 
-To get actual AI responses, [connect your local model](docs/models.md). You supply the runtime and weights. The native llama.cpp WebUI talks directly to its server. The You-AI graph currently runs in the CLI and Python API.
+## Switch models from chat
+
+With the [S24 runtime and weights](docs/s24.md) in place, run this in Termux.
+
+```bash
+bash bin/you-ai --deployment s24 webui
+```
+
+Open [the local WebUI](http://127.0.0.1:8079/) and choose **You-AI · Auto**. Assign models to Fast, Main and Reasoning, or pin one mode. The managed gateway runs one worker at a time. [Connect another model](docs/models.md#register-a-local-gguf) or [check WebUI compatibility](docs/webui.md).
 
 ## Make it yours
 

@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Architecture](architecture.md) · [Processors](processors.md)
 
-Start with [general.toml](../config/profiles/general.toml) for chat or copy this complete no-model example into `config/local/count.toml`. Create the directory with `mkdir -p config/local`. Local overrides live outside Git.
+See [speaker selection and tool configuration](general.md) for a guided example. Start with [general.toml](../config/profiles/general.toml) for chat or copy this complete no-model example into `config/local/count.toml`. Create the directory with `mkdir -p config/local`. Local overrides live outside Git.
 
 ```toml
 schema = 1

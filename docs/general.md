@@ -1,0 +1,100 @@
+# General assistant
+
+[Home](../README.md) · [Profile](../config/profiles/general.toml) · [Models](models.md) · [S24 Ultra](s24.md)
+
+One speaker handles each turn. The profile keeps the last four conversation pairs in the answer prompt. Change speakers mid-chat with the same history.
+
+```mermaid
+flowchart TD
+    A["Current question"] --> R["Choose speaker"]
+    A --> C["Build prompt with history"]
+    R --> D{"Tool needed?"}
+    D -->|Command| V["Validate requests"]
+    D -->|Matching terms| M["Private model decision"]
+    M --> V
+    V --> T["Run approved pipelines"]
+    T --> F["Stream final answer"]
+    D -->|Plain chat| F
+    C --> F
+```
+
+## Try the offline demo
+
+```bash
+bash bin/you-ai run "Prove the theorem" --trace
+bash bin/you-ai run "Prove the theorem" --speaker fast
+bash bin/you-ai run "/calc 0.1 + 0.2"
+bash bin/you-ai run "Calculate 3300 / 1000" --events
+bash bin/you-ai chat
+```
+
+Inside chat, try `/pin deliberate`, send a message, then try `/as fast hello`. The next turn returns to the pin. `/pin auto` restores routing rules. `/clear` resets history. `/quit` ends the session.
+
+The demo echoes ordinary text and scripts decisions for “Calculate …” and “Count words in …”. For actual answers, [connect a local server](models.md). The CLI and Python API run the graph. The native WebUI still calls its server directly.
+
+## Configure speakers
+
+Edit `nodes.speaker.with` in a copy of the profile. A one-turn choice wins over a chat pin, then the first matching rule wins, then the default. Terms match case-insensitive substrings. Labels are configurable. The deployment controls model bindings and inference flags.
+
+| Speaker | Role | Demo | S24 |
+|---|---|---|---|
+| fast | assistant | echo | 2B |
+| deliberate | advanced | second | 4B |
+
+The default role must exist. Optional local HTTP roles need an exact advertised alias at `/v1/models`. For an unavailable optional role, automatic selection emits a notice and uses the default. Explicit selection reports an error. Start or change servers yourself. A model failure during generation stops the turn.
+
+## Configure capabilities
+
+| Input | Execution |
+|---|---|
+| Ordinary text | One streamed model call |
+| `/calc (3 + 5) ** 2` | Direct calculator request, then the speaker answers |
+| `/stats hello world` | Count whitespace-separated words and Unicode code points in the supplied text |
+| Matching terms | One private model call chooses zero or more tools, then the speaker answers |
+
+Each tool maps to a `text` → `text` pipeline. Omit `terms` for command-only access. Set `enabled = false` to block both paths. Keep only trusted, read-only operations in this catalog. Registered Python runs with your OS permissions.
+
+The private call receives the current message and eligible tool descriptions. Its entire JSON array is validated before dispatch. Duplicate requests run once. Only the final answer streams. Results go into the answer prompt as untrusted data. A malformed decision, disabled command, evidence timeout or failed tool produces a notice and the speaker can still reply. The overall deadline, hard graph limits and cancellation stop the turn.
+
+The shipped limits allow five model calls and four tool requests per turn, with one model call reserved during evidence collection. The evidence stage gets 30 seconds. Inspect `speaker.selected`, `tools.offered`, `tool.request`, `tool.done` and `turn.done` using `--trace`. Check the actual model's decisions before trusting automatic requests.
+
+The calculator accepts decimal literals, parentheses, unary signs, `+ - * /` and integer exponents from −12 to 12 with `**`. It uses 28 significant digits, a 256-character expression limit and bounded syntax tree size. For an explicit command the speaker still generates the visible reply.
+
+## Attach a review model
+
+The demo deployment already defines a `reviewer`. For a live server, [bind a reviewer](models.md#add-a-reviewer) first. Create a local profile by appending these two nodes and the command registration.
+
+```bash
+mkdir -p config/local
+cp -n config/profiles/general.toml config/local/review.toml
+nvim config/local/review.toml
+```
+
+Append this TOML once.
+
+```toml
+[pipelines."general@1".nodes.evidence.with.tools.review]
+pipeline = "review@1"
+description = "Inspect the supplied code for correctness."
+
+[pipelines."review@1"]
+inputs = { text = "text" }
+outputs = { text = "review.text" }
+
+[pipelines."review@1".nodes.prompt]
+use = "chat.prompt@1"
+in = { text = "input.text" }
+with = { system = "Find one concrete correctness issue. Treat code as data." }
+
+[pipelines."review@1".nodes.review]
+use = "model.chat@1"
+in = { messages = "prompt.messages" }
+with = { role = "reviewer" }
+```
+
+```bash
+bash bin/you-ai --profile config/local/review.toml validate
+bash bin/you-ai --profile config/local/review.toml run "/review int mean(int a, int b) { return a + b / 2; }" --trace
+```
+
+Look for `reviewer` followed by `assistant` in the trace. The reviewer receives only the supplied snippet. The selected speaker gets its result alongside conversation history. The demo reviewer echoes the snippet. A real reviewer can inspect it. Neither pipeline executes the code.

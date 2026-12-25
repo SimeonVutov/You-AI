@@ -21,7 +21,7 @@ From the repository root on Linux or Termux, run the offline demo.
 
 ```bash
 bash install.sh
-bash bin/you-ai --profile examples/tools.toml run "/stats make it yours"
+bash bin/you-ai run "/stats make it yours"
 ```
 
 ```text
@@ -34,14 +34,15 @@ The demo uses a deterministic stand-in for the model. The pipeline, tool dispatc
 
 | Start with | What you get |
 |---|---|
-| [General](config/profiles/general.toml) · default profile | A streaming text assistant with short, in-memory conversation history |
+| [General](docs/general.md) · default profile | Route a conversation between speakers, calculate and count text, then stream the answer |
 | [Demo](config/deployments/demo.toml) · default deployment | Offline test models, no downloads or hardware required |
 | [Linux](config/deployments/linux.toml) | Connect the same profile to a local llama.cpp server |
 | [Galaxy S24 Ultra](config/deployments/s24.toml) | Preview or launch the existing Termux Hexagon setup on HTP0 |
 
 ```bash
 bash bin/you-ai chat
-bash bin/you-ai --profile examples/routing.toml run "Review this idea" --trace
+bash bin/you-ai run "Calculate (24 + 8) * 2" --trace
+bash bin/you-ai run "Review this architecture" --speaker deliberate
 bash bin/you-ai --deployment s24 plan
 ```
 
@@ -49,10 +50,11 @@ To get actual AI responses, [connect your local model](docs/models.md). You supp
 
 ## Make it yours
 
+- **[Customize the assistant](docs/general.md)** with routing rules and a model-backed review tool.
 - **[Route a draft](examples/routing.toml)** through a second model only when a rule matches.
 - **[Attach a processor](docs/processors.md)** with typed inputs, outputs and settings.
 - **[Expose a tool](examples/tools.toml)** as a reusable pipeline with a shared call budget.
 
-**The vision** is one conversation that can bring in research, code, images or speech as needed. This first release builds the engine. The full general assistant and rich media integrations are next.
+**The vision** is one conversation that can bring in research, code, images or speech as needed. The current profile supports local text and tools.
 
 [Architecture](docs/architecture.md) · [Configuration guide](docs/pipelines.md) · [Development and testing](docs/development.md)

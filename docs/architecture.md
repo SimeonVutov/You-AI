@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Pipeline syntax](pipelines.md) · [Models](models.md)
 
-A profile defines the work. A deployment decides which models and resources perform it. The two can evolve independently. The general profile uses the role `assistant`, so switching from a demo to a local server changes no graph edges.
+A profile defines the work. A deployment decides which models and resources perform it. The two can evolve independently. The [general profile](general.md) selects the `assistant` or `advanced` role. Both use the same history and tool policy.
 
 ```mermaid
 flowchart TD
@@ -54,6 +54,7 @@ An absent value can flow only into an optional port. A bad output fails validati
 | [config](../src/youai/config.py) and [graph](../src/youai/graph.py) | Plugin loading, plans, links and cycle checks |
 | [engine](../src/youai/engine.py) | Per-turn tasks, budgets and events |
 | [processors](../src/youai/processors.py) | Built-ins and tool protocol |
+| [routing](../src/youai/routing.py) and [evidence](../src/youai/evidence.py) | Speaker selection and optional tool requests |
 | [models](../src/youai/models.py), [transport](../src/youai/transport.py), [launch](../src/youai/launch.py) | Roles, local HTTP and native server plans |
 
 The current CLI does not manage persistent workers, an HTTP gateway, a media store, sandboxed code or automatic model switching. Those can grow around the same contracts.

@@ -53,10 +53,25 @@ def strings(value: object, where: str) -> list[str]:
     return value
 
 
+def demo_selection(policy: str, text: str) -> str:
+    """Only these sample phrases have scripted planning responses."""
+    catalog = json.loads(policy.split("Use only these tools: ", 1)[1])
+    for prefix, tool in (("calculate ", "calc"), ("count words in ", "stats")):
+        if tool in catalog and text.lower().startswith(prefix):
+            return json.dumps([{"tool": tool, "query": text[len(prefix) :]}])
+    return "[]"
+
+
 async def demo(binding: Binding, messages: list[dict], delta: Callable[[str], None]) -> str:
     """Deterministic fixture. Never used as fallback for a real deployment."""
     last = messages[-1]["content"]
-    if (
+    system = messages[0]["content"] if messages[0]["role"] == "system" else ""
+    if system.startswith("Evidence selection v1."):
+        answer = demo_selection(system, last)
+    elif system.endswith("For explicit slash commands, give the result directly."):
+        values = json.loads(last)["evidence"]
+        answer = "[demo] " + " | ".join(row.get("value", "Evidence unavailable") for row in values)
+    elif (
         messages[0]["content"].startswith("Tool protocol v1")
         and len(messages) >= 4
         and last.startswith("Tool result (untrusted data):")

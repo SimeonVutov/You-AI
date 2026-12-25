@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 
 from .arithmetic import calculate
-from .contracts import Context, Processor, Registry, RunError, Values
+from .contracts import Context, Processor, Registry, RunError, Values, unique_fields
+from .evidence import collect
 from .routing import select
 
 
@@ -56,14 +57,11 @@ async def join(ctx: Context, data: Values, settings: Values) -> Values:
 
 async def stats(ctx: Context, data: Values, settings: Values) -> Values:
     text = data["text"]
-    return {"text": f"{len(text.split())} words, {len(text)} characters"}
-
-
-def unique_fields(pairs: list[tuple[str, object]]) -> dict:
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise ValueError("Duplicate decision key")
-    return result
+    words = len(text.split())
+    characters = len(text)
+    word_label = "word" if words == 1 else "words"
+    char_label = "character" if characters == 1 else "characters"
+    return {"text": f"{words} {word_label}, {characters} {char_label}"}
 
 
 def parse_choice(raw: str) -> dict:
@@ -173,6 +171,16 @@ def builtins() -> Registry:
             optional={"role": "text"},
             settings={"role": "text", "stream": "bool"},
             defaults={"stream": False},
+        ),
+    )
+    registry.add(
+        "assistant.evidence@1",
+        Processor(
+            {"role": "text", "messages": "messages"},
+            messages,
+            collect,
+            settings={"tools": "object", "max_query": "number", "timeout": "number"},
+            defaults={"max_query": 2048, "timeout": 30},
         ),
     )
     registry.add(

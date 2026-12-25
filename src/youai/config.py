@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .contracts import IDENTIFIER, ConfigError, Registry, integer, keys, require, table
 from .engine import Engine, Limits
-from .graph import Compiler, Plan
+from .graph import Compiler, Node, Plan
 from .models import Models
 from .processors import builtins
 from .routing import validate_selector
@@ -52,13 +52,61 @@ def load_plugins(paths: list[Path], registry: Registry) -> None:
             raise ConfigError(f"Plugin {path.name}: {exc}") from exc
 
 
+def validate_tool_target(name: str, sub: Plan, plans: dict[str, Plan]) -> None:
+    # A nested tool loop could recursively call itself. Static
+    # subgraphs are acyclic, so a visited set suffices here.
+    pending = [sub.name]
+    visited = set()
+    while pending:
+        child = pending.pop()
+        if child in visited:
+            continue
+        visited.add(child)
+        for step in plans[child].nodes.values():
+            require(
+                step.use not in ("assistant.tools@1", "assistant.evidence@1"),
+                f"{name}: nested tool loops forbidden",
+            )
+            if step.use in plans:
+                pending.append(step.use)
+
+
+def validate_catalog(node: Node, plans: dict[str, Plan]) -> None:
+    for name, tool in node.settings["tools"].items():
+        require(IDENTIFIER.fullmatch(name), f"Invalid tool name {name}")
+        fields = {"pipeline", "description"}
+        if node.use == "assistant.evidence@1":
+            fields.update({"terms", "enabled"})
+            table(tool, name)
+            require(type(tool.get("enabled", True)) is bool, f"{name}: expected enabled flag")
+            terms = tool.get("terms", [])
+            require(
+                isinstance(terms, list) and all(isinstance(t, str) and t.strip() for t in terms),
+                f"{name}: invalid terms",
+            )
+        keys(tool, fields, name)
+        description = tool.get("description")
+        require(
+            isinstance(description, str) and description.strip(),
+            f"{name}: missing description",
+        )
+        target = tool.get("pipeline")
+        require(isinstance(target, str) and target in plans, f"{name}: unknown tool pipeline")
+        sub = plans[target]
+        require(
+            sub.inputs == sub.outputs == {"text": "text"},
+            f"{name}: tools require text -> text",
+        )
+        validate_tool_target(name, sub, plans)
+
+
 def validate_builtins(plans: dict[str, Plan], entry: str, models: Models) -> None:
     for plan in plans.values():
         for node in plan.nodes.values():
             options = node.settings
             if node.use == "model.select@1":
                 validate_selector(options, models)
-            if node.use == "model.chat@1" and "role" in node.inputs:
+            if node.use in ("model.chat@1", "assistant.evidence@1") and "role" in node.inputs:
                 parent = plan.nodes.get(node.inputs["role"].split(".")[0])
                 require(
                     parent and parent.use == "model.select@1" and not parent.conditional,
@@ -80,42 +128,16 @@ def validate_builtins(plans: dict[str, Plan], entry: str, models: Models) -> Non
                 )
             if node.use == "chat.prompt@1":
                 integer(options["history_pairs"], 0, 100, node.name + ".history_pairs")
-            if node.use != "assistant.tools@1":
+            if node.use == "assistant.evidence@1":
+                require(node.resource is None, "Evidence nodes acquire resources per call")
+                integer(options["max_query"], 1, 16384, node.name + ".max_query")
+                integer(options["timeout"], 1, node.timeout - 1, node.name + ".timeout")
+            elif node.use == "assistant.tools@1":
+                integer(options["rounds"], 1, 4, node.name + ".rounds")
+                require(options["tools"], f"{node.name}: empty tool catalog")
+            else:
                 continue
-            integer(options["rounds"], 1, 4, node.name + ".rounds")
-            require(options["tools"], f"{node.name}: empty tool catalog")
-            for name, tool in options["tools"].items():
-                require(IDENTIFIER.fullmatch(name), f"Invalid tool name {name}")
-                keys(tool, {"pipeline", "description"}, name)
-                description = tool.get("description")
-                require(
-                    isinstance(description, str) and description.strip(),
-                    f"{name}: missing description",
-                )
-                target = tool.get("pipeline")
-                require(
-                    isinstance(target, str) and target in plans, f"{name}: unknown tool pipeline"
-                )
-                sub = plans[target]
-                require(
-                    sub.inputs == sub.outputs == {"text": "text"},
-                    f"{name}: tools require text -> text",
-                )
-                # A nested tool loop could recursively call itself. Static
-                # subgraphs are acyclic, so a visited set suffices here.
-                pending = [sub.name]
-                visited = set()
-                while pending:
-                    child = pending.pop()
-                    if child in visited:
-                        continue
-                    visited.add(child)
-                    for step in plans[child].nodes.values():
-                        require(
-                            step.use != "assistant.tools@1", f"{name}: nested tool loops forbidden"
-                        )
-                        if step.use in plans:
-                            pending.append(step.use)
+            validate_catalog(node, plans)
 
 
 def build(profile: dict, models: Models, registry: Registry | None = None) -> Application:

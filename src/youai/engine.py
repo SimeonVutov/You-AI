@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from .contracts import Context, Emit, LimitError, Registry, RunError, Values, check_values
@@ -30,10 +31,19 @@ class Turn:
     start: float = field(default_factory=time.monotonic)
     counts: dict[str, int] = field(default_factory=dict)
     sequence: int = 0
+    reserved_answers: int = 0
+
+    def remaining(self, key: str) -> int:
+        if key not in {"model_calls", "tool_calls", "steps"}:
+            raise RunError(f"Unknown budget: {key}")
+        reserve = self.reserved_answers if key == "model_calls" else 0
+        return getattr(self.limits, key) - self.counts.get(key, 0) - reserve
 
     def charge(self, key: str) -> None:
         count = self.counts.get(key, 0) + 1
-        if count > getattr(self.limits, key):
+        if self.remaining(key) <= 0:
+            if key == "model_calls" and self.reserved_answers:
+                raise RunError("Last model call reserved for final answer")
             raise LimitError(f"Turn budget exhausted: {key}")
         self.counts[key] = count
 
@@ -64,6 +74,19 @@ class NodeContext(Context):
     @property
     def speaker(self) -> str | None:
         return self.turn.speaker
+
+    def remaining(self, key: str) -> int:
+        return self.turn.remaining(key)
+
+    @contextmanager
+    def reserve_answer(self):
+        if self.remaining("model_calls") < 1:
+            raise LimitError("No model call available for the final answer")
+        self.turn.reserved_answers += 1
+        try:
+            yield
+        finally:
+            self.turn.reserved_answers -= 1
 
     async def available(self, role: str) -> bool:
         binding = self.engine.models.roles.get(role)

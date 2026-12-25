@@ -74,6 +74,7 @@ class DeploymentTests(unittest.TestCase):
 class LocalTransportTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.payload = None
+        self.requests = []
         self.closed = asyncio.Event()
         self.sent = asyncio.Event()
         self.mode = "stream"
@@ -95,6 +96,7 @@ class LocalTransportTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(head.startswith("POST /v1/chat/completions "))
             size = int(head.split("Content-Length: ")[1].split("\r")[0])
             self.payload = json.loads(await reader.readexactly(size))
+            self.requests.append(self.payload)
             if self.mode == "json":
                 reply = json.dumps({"choices": [{"message": {"content": "nonstream"}}]}).encode()
                 writer.write(
@@ -106,12 +108,15 @@ class LocalTransportTests(unittest.IsolatedAsyncioTestCase):
                 b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n"
             )
             alias = "wrong" if self.mode == "wrong" else "study"
+            content = "héllo 🌍"
+            if self.mode == "evidence":
+                content = '[{"tool":"calc","query":"4*8"}]' if len(self.requests) == 1 else "32"
             payload = json.dumps(
-                {"model": alias, "choices": [{"delta": {"content": "héllo 🌍"}}]},
+                {"model": alias, "choices": [{"delta": {"content": content}}]},
                 ensure_ascii=False,
             )
             body = ("data: " + payload + "\n\n").encode()
-            if self.mode == "stream":
+            if self.mode in ("stream", "evidence"):
                 body += b"data: [DONE]\n\n"
             for byte in body:
                 writer.write(b"1\r\n" + bytes([byte]) + b"\r\n")
@@ -150,6 +155,21 @@ class LocalTransportTests(unittest.IsolatedAsyncioTestCase):
         events.clear()
         await app.engine.run(app.entry, data, events.append)
         self.assertEqual([e["role"] for e in events if e["event"] == "model.started"], ["advanced"])
+
+    async def test_private_selection_and_streamed_answer_over_http(self):
+        self.mode = "evidence"
+        config = read(ROOT / "config/deployments/linux.toml")
+        config["targets"]["desktop"]["endpoint"] = self.url
+        app = build(profile(), Models(config))
+        events = []
+        result = await app.engine.run(
+            app.entry, {"text": "Calculate 4 times 8", "history": []}, events.append
+        )
+        self.assertEqual(result["text"], "32")
+        self.assertEqual([e["text"] for e in events if e["event"] == "text.delta"], ["32"])
+        self.assertEqual([req["model"] for req in self.requests], ["study", "study"])
+        evidence = json.loads(self.requests[1]["messages"][-1]["content"])["evidence"]
+        self.assertEqual(evidence, [{"tool": "calc", "query": "4*8", "value": "32"}])
 
     async def test_real_http_chunked_stream(self):
         config = read(ROOT / "config/deployments/linux.toml")

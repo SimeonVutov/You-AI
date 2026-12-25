@@ -4,8 +4,8 @@ entry = "general@1"
 
 [limits]
 deadline = 180
-model_calls = 1
-tool_calls = 0
+model_calls = 5
+tool_calls = 4
 
 [pipelines."general@1"]
 inputs = { text = "text", history = "messages" }
@@ -34,8 +34,45 @@ in = { text = "clean.text", history = "input.history" }
 system = "Answer clearly and state uncertainty. Do not claim access to unavailable tools."
 history_pairs = 4
 
+[pipelines."general@1".nodes.evidence]
+use = "assistant.evidence@1"
+in = { messages = "context.messages", role = "speaker.role" }
+timeout = 40
+
+[pipelines."general@1".nodes.evidence.with]
+timeout = 30
+max_query = 2048
+
+# Every enabled tool supports /NAME INPUT. Terms also allow a private model
+# decision on matching requests. Omit terms to require an explicit command.
+[pipelines."general@1".nodes.evidence.with.tools.calc]
+pipeline = "arithmetic@1"
+description = "Evaluate one decimal expression. Use only numbers, parentheses, + - * / and ** for integer powers from -12 to 12."
+terms = ["calculate ", "compute ", "evaluate ", "how much is "]
+
+[pipelines."general@1".nodes.evidence.with.tools.stats]
+pipeline = "statistics@1"
+description = "Count words and characters. Send only the exact text to count."
+terms = ["count words", "count characters", "how many words", "how many characters"]
+
 [pipelines."general@1".nodes.answer]
 use = "model.chat@1"
-in = { messages = "context.messages", role = "speaker.role" }
+in = { messages = "evidence.messages", role = "speaker.role" }
 with = { role = "assistant", stream = true }
 timeout = 175
+
+[pipelines."arithmetic@1"]
+inputs = { text = "text" }
+outputs = { text = "result.text" }
+
+[pipelines."arithmetic@1".nodes.result]
+use = "math.calculate@1"
+in = { text = "input.text" }
+
+[pipelines."statistics@1"]
+inputs = { text = "text" }
+outputs = { text = "result.text" }
+
+[pipelines."statistics@1".nodes.result]
+use = "text.stats@1"
+in = { text = "input.text" }

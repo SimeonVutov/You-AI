@@ -6,6 +6,7 @@ import json
 import math
 import re
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -15,6 +16,13 @@ Emit = Callable[[dict[str, Any]], None]
 IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
 OPERATION = re.compile(r"[a-z][a-z0-9_.-]*@[1-9][0-9]*")
 MAX_BYTES = 2 * 1024 * 1024
+
+
+def unique_fields(pairs: list[tuple[str, object]]) -> dict:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Duplicate decision key")
+    return result
 
 
 class ConfigError(ValueError):
@@ -105,6 +113,8 @@ class Context(Protocol):
     @property
     def speaker(self) -> str | None: ...
     async def available(self, role: str) -> bool: ...
+    def remaining(self, key: str) -> int: ...
+    def reserve_answer(self) -> "AbstractContextManager[None]": ...
     async def chat(self, role: str, messages: list[dict], *, stream: bool = False) -> str: ...
     async def call(self, operation: str, inputs: Values) -> Values: ...
     def event(self, kind: str, **fields: Any) -> None: ...

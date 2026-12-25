@@ -1,0 +1,60 @@
+# Historical Snapdragon b13700 wrapper. This does not install or modify it.
+# Start one native server at a time. NPU placement requires log verification.
+schema = 1
+
+[resources]
+htp = 1
+
+[targets.phone]
+provider = "local_chat"
+resource = "htp"
+endpoint = "http://127.0.0.1:8082"
+command = ["~/bin/npu-run", "llama-server"]
+
+[targets.specialist]
+provider = "local_chat"
+resource = "htp"
+endpoint = "http://127.0.0.1:8084"
+command = ["~/bin/npu-run", "llama-server"]
+
+[models.qwen2b]
+path = "~/ai/models/qwen3.5-2b.gguf"
+alias = "Balanced-Qwen3.5-2B"
+args = [
+  "--device", "HTP0", "-ngl", "99", "-c", "8192", "-b", "128", "-ub", "128",
+  "-t", "4", "-tb", "4", "-ctk", "f16", "-ctv", "f16", "--parallel", "1",
+  "--jinja", "--reasoning", "off", "--reasoning-budget", "0", "-n", "2048"
+]
+
+[models.qwen4b]
+path = "~/ai/models/qwen3.5-4b.gguf"
+alias = "Advanced-Qwen3.5-4B"
+args = [
+  "--device", "HTP0", "-ngl", "99", "-c", "8192", "-b", "128", "-ub", "128",
+  "-t", "4", "-tb", "4", "-ctk", "f16", "-ctv", "f16", "--parallel", "1",
+  "--jinja", "--reasoning", "off", "--reasoning-budget", "0", "-n", "2048"
+]
+
+[models.base08b]
+path = "~/ai/models/qwen3.5-0.8b-q8.gguf"
+alias = "LocalViz-0.8B"
+args = [
+  "--device", "HTP0", "-ngl", "99", "-c", "4096", "-b", "128", "-ub", "128",
+  "-t", "4", "-tb", "4", "-ctk", "f16", "-ctv", "f16", "--parallel", "1",
+  "--jinja", "--reasoning", "off", "-n", "1024"
+]
+
+[roles.assistant]
+model = "qwen2b"
+target = "phone"
+max_tokens = 2048
+
+[roles.advanced]
+model = "qwen4b"
+target = "phone"
+max_tokens = 2048
+
+[roles.specialist]
+model = "base08b"
+target = "specialist"
+max_tokens = 1024

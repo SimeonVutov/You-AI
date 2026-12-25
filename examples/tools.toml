@@ -1,0 +1,36 @@
+# With demo, "/stats hello world" produces one tool request and one answer.
+schema = 1
+entry = "tool_example@1"
+
+[limits]
+model_calls = 2
+tool_calls = 1
+
+[pipelines."tool_example@1"]
+inputs = { text = "text" }
+outputs = { text = "decide.text" }
+
+[pipelines."tool_example@1".nodes.context]
+use = "chat.prompt@1"
+in = { text = "input.text" }
+with = { system = "Use stats to count words or characters on request." }
+
+[pipelines."tool_example@1".nodes.decide]
+use = "assistant.tools@1"
+in = { messages = "context.messages" }
+
+[pipelines."tool_example@1".nodes.decide.with]
+role = "assistant"
+rounds = 1
+
+[pipelines."tool_example@1".nodes.decide.with.tools.stats]
+pipeline = "statistics@1"
+description = "Count words and characters in the exact text supplied."
+
+[pipelines."statistics@1"]
+inputs = { text = "text" }
+outputs = { text = "result.text" }
+
+[pipelines."statistics@1".nodes.result]
+use = "text.stats@1"
+in = { text = "input.text" }

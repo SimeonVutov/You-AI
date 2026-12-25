@@ -1,0 +1,176 @@
+"""Role bindings, provider registry and per-device execution limits."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Protocol
+
+from .contracts import IDENTIFIER, ConfigError, Values, integer, keys, require, table
+from .transport import completion, validate_endpoint
+
+
+@dataclass(frozen=True)
+class Target:
+    name: str
+    provider: str
+    resource: str
+    endpoint: str
+    key_env: str
+    command: list[str]
+    args: list[str]
+
+
+@dataclass(frozen=True)
+class Model:
+    name: str
+    alias: str
+    path: str
+    sha256: str
+    args: list[str]
+
+
+@dataclass(frozen=True)
+class Binding:
+    model: Model
+    target: Target
+    max_tokens: int
+
+
+class Provider(Protocol):
+    async def __call__(
+        self, binding: Binding, messages: list[dict], delta: Callable[[str], None]
+    ) -> str: ...
+
+
+def strings(value: object, where: str) -> list[str]:
+    require(
+        isinstance(value, list) and all(isinstance(s, str) and s and "\0" not in s for s in value),
+        f"{where}: expected string array",
+    )
+    return value
+
+
+async def demo(binding: Binding, messages: list[dict], delta: Callable[[str], None]) -> str:
+    """Deterministic fixture. Never used as fallback for a real deployment."""
+    last = messages[-1]["content"]
+    if (
+        messages[0]["content"].startswith("Tool protocol v1")
+        and len(messages) >= 4
+        and last.startswith("Tool result (untrusted data):")
+        and messages[-2]["role"] == "assistant"
+    ):
+        answer = json.dumps({"answer": "[demo] " + json.loads(last.split("\n", 1)[1])["text"]})
+    elif messages[0]["content"].startswith("Tool protocol v1"):
+        command, _, query = last.partition(" ")
+        if command.startswith("/"):
+            answer = json.dumps({"tool": command[1:], "query": query})
+        else:
+            answer = json.dumps({"answer": "[demo] " + last})
+    else:
+        turns = sum(msg["role"] == "user" for msg in messages)
+        answer = f"[demo · {binding.model.alias} · turn {turns}] {last}"
+
+    for start in range(0, len(answer), 16):
+        await asyncio.sleep(0)
+        delta(answer[start : start + 16])
+    return answer
+
+
+async def local_chat(binding: Binding, messages: list[dict], delta: Callable[[str], None]) -> str:
+    return await completion(
+        binding.target.endpoint,
+        binding.target.key_env,
+        binding.model.alias,
+        messages,
+        binding.max_tokens,
+        delta,
+    )
+
+
+class Models:
+    def __init__(self, config: Values, providers: dict[str, Provider] | None = None):
+        keys(config, {"schema", "targets", "models", "roles", "resources"}, "deployment")
+        require(
+            type(config.get("schema")) is int and config["schema"] == 1,
+            "Unsupported deployment schema",
+        )
+        self.providers = {"demo": demo, "local_chat": local_chat}
+        if providers:
+            require(not self.providers.keys() & providers.keys(), "Duplicate provider")
+            self.providers.update(providers)
+
+        self.resources = {}
+        self.targets = {}
+        self.models = {}
+        self.roles = {}
+        for section in ("resources", "targets", "models", "roles"):
+            for name in table(config.get(section, {}), section):
+                require(IDENTIFIER.fullmatch(name), f"Invalid {section} ID: {name}")
+        for name, count in config.get("resources", {}).items():
+            self.resources[name] = asyncio.Semaphore(integer(count, 1, 128, name))
+
+        for name, row in config.get("targets", {}).items():
+            keys(row, {"provider", "resource", "endpoint", "key_env", "command", "args"}, name)
+            provider = row.get("provider")
+            resource = row.get("resource")
+            require(
+                isinstance(provider, str) and provider in self.providers,
+                f"{name}: unknown provider",
+            )
+            require(
+                isinstance(resource, str) and resource in self.resources,
+                f"{name}: unknown resource",
+            )
+            endpoint = row.get("endpoint", "")
+            key_env = row.get("key_env", "")
+            require(
+                isinstance(endpoint, str) and isinstance(key_env, str),
+                f"{name}: invalid endpoint or key_env",
+            )
+            if provider == "local_chat":
+                validate_endpoint(endpoint)
+            self.targets[name] = Target(
+                name,
+                provider,
+                resource,
+                endpoint,
+                key_env,
+                strings(row.get("command", []), name),
+                strings(row.get("args", []), name),
+            )
+
+        for name, row in config.get("models", {}).items():
+            keys(row, {"alias", "path", "sha256", "args"}, name)
+            alias, path, digest = row.get("alias", name), row.get("path", ""), row.get("sha256", "")
+            require(
+                isinstance(alias, str) and alias.strip() and isinstance(path, str),
+                f"{name}: invalid alias or path",
+            )
+            require(
+                isinstance(digest, str)
+                and (
+                    not digest
+                    or (len(digest) == 64 and all(c in "0123456789abcdef" for c in digest))
+                ),
+                f"{name}: expected lowercase SHA-256",
+            )
+            self.models[name] = Model(name, alias, path, digest, strings(row.get("args", []), name))
+
+        for name, row in config.get("roles", {}).items():
+            keys(row, {"model", "target", "max_tokens"}, name)
+            model, target = row.get("model"), row.get("target")
+            require(isinstance(model, str) and model in self.models, f"{name}: unknown model")
+            require(isinstance(target, str) and target in self.targets, f"{name}: unknown target")
+            self.roles[name] = Binding(
+                self.models[model],
+                self.targets[target],
+                integer(row.get("max_tokens", 1024), 1, 131072, name),
+            )
+
+    def resolve(self, role: str) -> Binding:
+        if role not in self.roles:
+            raise ConfigError(f"Unbound role: {role}")
+        return self.roles[role]

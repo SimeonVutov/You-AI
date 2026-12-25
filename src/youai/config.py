@@ -1,0 +1,130 @@
+"""Read trusted local configuration and bind the graph to a deployment."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+from .contracts import IDENTIFIER, ConfigError, Registry, integer, keys, require, table
+from .engine import Engine, Limits
+from .graph import Compiler, Plan
+from .models import Models
+from .processors import builtins
+
+
+@dataclass(frozen=True)
+class Application:
+    entry: str
+    engine: Engine
+
+    @property
+    def plan(self) -> Plan:
+        return self.engine.plans[self.entry]
+
+
+def read(path: Path) -> dict:
+    try:
+        with path.open("rb") as file:
+            return tomllib.load(file)
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise ConfigError(f"{path}: {exc}") from exc
+
+
+def load_plugins(paths: list[Path], registry: Registry) -> None:
+    # Only CLI-supplied, trusted source files. A profile cannot select Python files.
+    for index, path in enumerate(paths):
+        path = path.resolve()
+        require(path.is_file() and path.suffix == ".py", f"Expected a Python plugin: {path}")
+        spec = importlib.util.spec_from_file_location(f"_youai_plugin_{index}", path)
+        if spec is None or spec.loader is None:
+            raise ConfigError(f"Unable to load {path}")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        try:
+            spec.loader.exec_module(module)
+            require(getattr(module, "API_VERSION", None) == 1, f"{path}: requires API_VERSION = 1")
+            module.register(registry)
+        except Exception as exc:
+            raise ConfigError(f"Plugin {path.name}: {exc}") from exc
+
+
+def validate_builtins(plans: dict[str, Plan], entry: str, models: Models) -> None:
+    for plan in plans.values():
+        for node in plan.nodes.values():
+            options = node.settings
+            if node.use in ("model.chat@1", "assistant.tools@1"):
+                models.resolve(options["role"])
+                require(node.resource is None, f"{node.name}: model leases come from deployment")
+                if options.get("stream"):
+                    require(
+                        plan.name == entry and plan.results == {"text": node.name + ".text"},
+                        "Stream only the final text output of the entry pipeline",
+                    )
+            if node.use == "text.contains@1":
+                terms = options["terms"]
+                require(
+                    terms and all(isinstance(t, str) and t.strip() for t in terms),
+                    f"{node.name}: invalid terms",
+                )
+            if node.use == "chat.prompt@1":
+                integer(options["history_pairs"], 0, 100, node.name + ".history_pairs")
+            if node.use != "assistant.tools@1":
+                continue
+            integer(options["rounds"], 1, 4, node.name + ".rounds")
+            require(options["tools"], f"{node.name}: empty tool catalog")
+            for name, tool in options["tools"].items():
+                require(IDENTIFIER.fullmatch(name), f"Invalid tool name {name}")
+                keys(tool, {"pipeline", "description"}, name)
+                description = tool.get("description")
+                require(
+                    isinstance(description, str) and description.strip(),
+                    f"{name}: missing description",
+                )
+                target = tool.get("pipeline")
+                require(
+                    isinstance(target, str) and target in plans, f"{name}: unknown tool pipeline"
+                )
+                sub = plans[target]
+                require(
+                    sub.inputs == sub.outputs == {"text": "text"},
+                    f"{name}: tools require text -> text",
+                )
+                # A nested tool loop could recursively call itself. Static
+                # subgraphs are acyclic, so a visited set suffices here.
+                pending = [sub.name]
+                visited = set()
+                while pending:
+                    child = pending.pop()
+                    if child in visited:
+                        continue
+                    visited.add(child)
+                    for step in plans[child].nodes.values():
+                        require(
+                            step.use != "assistant.tools@1", f"{name}: nested tool loops forbidden"
+                        )
+                        if step.use in plans:
+                            pending.append(step.use)
+
+
+def build(profile: dict, models: Models, registry: Registry | None = None) -> Application:
+    keys(profile, {"schema", "entry", "limits", "pipelines"}, "profile")
+    require(
+        type(profile.get("schema")) is int and profile["schema"] == 1, "Unsupported profile schema"
+    )
+    raw = table(profile.get("limits", {}), "limits")
+    allowed = {"model_calls": 64, "tool_calls": 32, "depth": 16, "steps": 1024, "deadline": 3600}
+    keys(raw, set(allowed), "limits")
+    for key, value in raw.items():
+        integer(value, 0 if key in ("model_calls", "tool_calls") else 1, allowed[key], key)
+    limits = Limits(**raw)
+
+    registry = registry or builtins()
+    compiler = Compiler(registry, set(models.resources))
+    plans = compiler.compile(profile.get("pipelines"))
+    entry = profile.get("entry")
+    require(isinstance(entry, str) and entry in plans, "Unknown entry pipeline")
+    validate_builtins(plans, entry, models)
+    return Application(entry, Engine(registry, plans, models, limits))

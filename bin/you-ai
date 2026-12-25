@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+python="$root/.venv/bin/python"
+if [[ ! -x "$python" ]]; then
+    python=python3
+fi
+
+export PYTHONPATH="$root/src"
+export PYTHONNOUSERSITE=1
+exec "$python" -P -m youai "$@"

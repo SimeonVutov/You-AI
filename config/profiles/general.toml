@@ -1,0 +1,30 @@
+# Minimal general chat. The profile owns behavior, the deployment binds roles.
+schema = 1
+entry = "general@1"
+
+[limits]
+deadline = 180
+model_calls = 1
+tool_calls = 0
+
+[pipelines."general@1"]
+inputs = { text = "text", history = "messages" }
+outputs = { text = "answer.text" }
+
+[pipelines."general@1".nodes.clean]
+use = "text.normalize@1"
+in = { text = "input.text" }
+
+[pipelines."general@1".nodes.context]
+use = "chat.prompt@1"
+in = { text = "clean.text", history = "input.history" }
+
+[pipelines."general@1".nodes.context.with]
+system = "Answer clearly and state uncertainty. Do not claim access to unavailable tools."
+history_pairs = 4
+
+[pipelines."general@1".nodes.answer]
+use = "model.chat@1"
+in = { messages = "context.messages" }
+with = { role = "assistant", stream = true }
+timeout = 175

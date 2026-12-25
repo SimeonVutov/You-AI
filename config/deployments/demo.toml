@@ -1,0 +1,23 @@
+# Deterministic local test double. No model or network access.
+schema = 1
+
+[resources]
+cpu = 2
+
+[targets.fixture]
+provider = "demo"
+resource = "cpu"
+
+[models.echo]
+alias = "echo"
+
+[roles.assistant]
+model = "echo"
+target = "fixture"
+
+[models.second]
+alias = "second"
+
+[roles.reviewer]
+model = "second"
+target = "fixture"

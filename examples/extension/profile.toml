@@ -1,0 +1,36 @@
+# Branch, skip, join, and reuse a subpipeline with a custom processor.
+schema = 1
+entry = "annotate@1"
+
+[pipelines."annotate@1"]
+inputs = {text = "text"}
+outputs = {text = "join.text"}
+
+[pipelines."annotate@1".nodes.title]
+use = "example.label@1"
+in = {text = "input.text"}
+with = {label = "You-AI"}
+
+[pipelines."annotate@1".nodes.flag]
+use = "text.contains@1"
+in = {text = "input.text"}
+with = {terms = ["stats"]}
+
+[pipelines."annotate@1".nodes.details]
+use = "summary@1"
+when = "flag.matched"
+in = {text = "input.text"}
+
+[pipelines."annotate@1".nodes.join]
+use = "text.join@1"
+in = {text = "title.text", extra = "details.text"}
+with = {separator = " | "}
+
+[pipelines."summary@1"]
+inputs = {text = "text"}
+outputs = {text = "count.text"}
+
+[pipelines."summary@1".nodes.count]
+use = "text.stats@1"
+in = {text = "input.text"}
+resource = "cpu"

@@ -1,0 +1,53 @@
+# The two roles can be backed by separate running model servers.
+schema = 1
+entry = "route@1"
+
+[limits]
+model_calls = 2
+
+[pipelines."route@1"]
+inputs = {text = "text"}
+outputs = {text = "pick.text"}
+
+[pipelines."route@1".nodes.route]
+use = "text.contains@1"
+in = {text = "input.text"}
+with = {terms = ["review", "audit"]}
+
+[pipelines."route@1".nodes.prompt]
+use = "chat.prompt@1"
+in = {text = "input.text"}
+with = {system = "Answer the user clearly. Produce a self-contained answer."}
+
+[pipelines."route@1".nodes.answer]
+use = "model.chat@1"
+in = {messages = "prompt.messages"}
+with = {role = "assistant"}
+
+[pipelines."route@1".nodes.review]
+use = "review@1"
+when = "route.matched"
+in = {draft = "answer.text", request = "input.text"}
+
+[pipelines."route@1".nodes.original]
+use = "text.normalize@1"
+when = "route.unmatched"
+in = {text = "answer.text"}
+
+[pipelines."route@1".nodes.pick]
+use = "text.choose@1"
+in = {left = "original.text", right = "review.text"}
+
+[pipelines."review@1"]
+inputs = {draft = "text", request = "text"}
+outputs = {text = "check.text"}
+
+[pipelines."review@1".nodes.prompt]
+use = "chat.prompt@1"
+in = {text = "input.request", context = "input.draft"}
+with = {system = "Review the supplied draft, fix errors, and return a complete answer to the original request."}
+
+[pipelines."review@1".nodes.check]
+use = "model.chat@1"
+in = {messages = "prompt.messages"}
+with = {role = "reviewer"}

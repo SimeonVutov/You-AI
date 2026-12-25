@@ -1,0 +1,22 @@
+# Copy to a local deployment and adjust the path and alias.
+schema = 1
+
+[resources]
+cpu = 1
+
+[targets.desktop]
+provider = "local_chat"
+resource = "cpu"
+endpoint = "http://127.0.0.1:8080"
+command = ["llama-server"]
+args = ["--device", "none", "-ngl", "0"]
+
+[models.study]
+alias = "study"
+path = "~/.local/share/you-ai/models/study.gguf"
+args = ["-c", "4096", "--parallel", "1", "--jinja"]
+
+[roles.assistant]
+model = "study"
+target = "desktop"
+max_tokens = 1024

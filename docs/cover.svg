@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="318" viewBox="0 0 1200 318" role="img" aria-labelledby="title description">
+  <title id="title">You-AI</title>
+  <desc id="description">Build your own local assistant. A draft can travel directly to the response or through an optional review model.</desc>
+  <defs>
+    <linearGradient id="base" x2="1" y2=".35">
+      <stop stop-color="#081423"/>
+      <stop offset="1" stop-color="#101c31"/>
+    </linearGradient>
+    <pattern id="grid" width="23" height="23" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#709bc6" opacity=".29"/>
+    </pattern>
+    <linearGradient id="edge">
+      <stop stop-color="#4adeca"/>
+      <stop offset="1" stop-color="#a9acff"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" viewBox="0 0 7 6">
+      <path d="M0 0L6 3L0 6Z" fill="#abbdff"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="318" rx="22" fill="url(#base)"/>
+  <rect x="498" y="12" width="680" height="294" fill="url(#grid)"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <g fill="none" stroke="#55e4ca" stroke-width="9" stroke-linecap="round">
+      <path d="M68 107L99 139V173M99 139L130 107"/>
+      <circle cx="64" cy="103" r="9"/>
+      <circle cx="134" cy="103" r="9"/>
+      <circle cx="99" cy="181" r="9"/>
+    </g>
+    <text x="169" y="170" font-size="94" font-weight="700" letter-spacing="-5" fill="#f3f6ff">You<tspan fill="#55e4ca">-AI</tspan></text>
+    <text x="55" y="234" fill="#ccdaed" font-size="26">Wire your own local assistant.</text>
+    <g stroke="url(#edge)" stroke-width="3" fill="none" marker-end="url(#arrow)">
+      <path d="M692 160H715Q730 160 730 145V104Q730 89 745 89H792"/>
+      <path d="M692 160H715Q730 160 730 175V216Q730 231 745 231H792"/>
+      <path d="M933 89H958Q973 89 973 104V145Q973 160 988 160H1011"/>
+      <path d="M933 231H958Q973 231 973 216V175Q973 160 988 160H1011"/>
+    </g>
+    <g stroke-width="2">
+      <rect x="550" y="126" width="142" height="68" rx="15" fill="#103539" stroke="#52d8c3"/>
+      <rect x="795" y="55" width="138" height="68" rx="15" fill="#182c46" stroke="#83a6d9"/>
+      <rect x="795" y="197" width="138" height="68" rx="15" fill="#282449" stroke="#ada5ff"/>
+      <rect x="1014" y="126" width="144" height="68" rx="15" fill="#263951" stroke="#b3c9ee"/>
+    </g>
+    <circle cx="730" cy="160" r="6" fill="#53dfc9"/>
+    <g text-anchor="middle" fill="#eff4fc" font-size="24" font-weight="bold">
+      <text x="621" y="168">Draft</text>
+      <text x="864" y="97">Direct</text>
+      <text x="864" y="239">Review</text>
+      <text x="1086" y="168">Reply</text>
+    </g>
+  </g>
+</svg>

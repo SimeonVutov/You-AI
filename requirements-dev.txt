@@ -1,0 +1,2 @@
+# Optional development tooling only. The runtime has no third-party imports.
+ruff==0.17.8

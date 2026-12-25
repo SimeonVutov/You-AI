@@ -89,6 +89,43 @@ def parse_response(
     return "".join(result)
 
 
+async def advertises_model(endpoint: str, key_env: str, alias: str) -> bool:
+    """Check optional speaker availability without submitting a conversation."""
+    host, port = validate_endpoint(endpoint)
+    headers = {"Connection": "close"}
+    if key_env:
+        secret = os.environ.get(key_env)
+        if not secret:
+            return False
+        headers["Authorization"] = "Bearer " + secret
+
+    def probe() -> bool:
+        connection = http.client.HTTPConnection(host, port, timeout=2)
+        try:
+            connection.request("GET", "/v1/models", headers=headers)
+            with connection.getresponse() as response:
+                if response.status != 200:
+                    return False
+                body = response.read(65537)
+            if len(body) > 65536:
+                return False
+            payload = json.loads(body)
+            rows = payload.get("data") if isinstance(payload, dict) else None
+            return isinstance(rows, list) and any(
+                isinstance(row, dict) and row.get("id") == alias for row in rows
+            )
+        except (OSError, ValueError, RecursionError, http.client.HTTPException):
+            return False
+        finally:
+            connection.close()
+
+    try:
+        async with asyncio.timeout(3):
+            return await asyncio.to_thread(probe)
+    except TimeoutError:
+        return False
+
+
 async def completion(
     endpoint: str,
     key_env: str,

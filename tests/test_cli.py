@@ -66,5 +66,19 @@ class CliTests(unittest.TestCase):
         self.assertIn("turn 2] two", output)
         self.assertIn("turn 1] three", output)
 
+    def test_one_turn_override_and_pin(self):
+        output = command(
+            "chat",
+            stdin="/pin deliberate\none\n/as fast two\nthree\n/pin auto\nfour\n/quit\n",
+        )
+        for expected in [
+            "second · turn 1] one",
+            "echo · turn 2] two",
+            "second · turn 3] three",
+            "echo · turn 4] four",
+        ]:
+            self.assertIn(expected, output)
+        command("run", "--speaker", "missing", "hello", expected=2)
+
     def test_strip_terminal_controls(self):
         self.assertNotIn("\x1b", command("run", "test\x1b[34m"))

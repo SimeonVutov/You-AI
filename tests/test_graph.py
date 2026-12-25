@@ -69,6 +69,22 @@ class ValidationTests(unittest.TestCase):
             with self.subTest(setting=setting), self.assertRaises(ConfigError):
                 graph({"a": step(**setting)}, "a.text")
 
+    def test_speaker_validation(self):
+        for bad in [
+            {"default": "missing"},
+            {"rules": [{"terms": [], "speaker": "fast"}]},
+            {"rules": [{"terms": ["proof"], "speaker": "missing"}]},
+        ]:
+            data = profile()
+            data["pipelines"]["general@1"]["nodes"]["speaker"]["with"].update(bad)
+            with self.subTest(bad=bad), self.assertRaises(ConfigError):
+                build(data, fixture())
+
+        data = profile()
+        data["pipelines"]["general@1"]["nodes"]["answer"]["in"]["role"] = "input.text"
+        with self.assertRaisesRegex(ConfigError, "dynamic role"):
+            build(data, fixture())
+
     def test_duplicate_registration(self):
         registry = builtins()
         with self.assertRaisesRegex(ConfigError, "Duplicate"):

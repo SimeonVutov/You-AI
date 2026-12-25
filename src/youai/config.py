@@ -13,6 +13,7 @@ from .engine import Engine, Limits
 from .graph import Compiler, Plan
 from .models import Models
 from .processors import builtins
+from .routing import validate_selector
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,14 @@ def validate_builtins(plans: dict[str, Plan], entry: str, models: Models) -> Non
     for plan in plans.values():
         for node in plan.nodes.values():
             options = node.settings
+            if node.use == "model.select@1":
+                validate_selector(options, models)
+            if node.use == "model.chat@1" and "role" in node.inputs:
+                parent = plan.nodes.get(node.inputs["role"].split(".")[0])
+                require(
+                    parent and parent.use == "model.select@1" and not parent.conditional,
+                    f"{node.name}: dynamic role requires an unconditional model.select@1",
+                )
             if node.use in ("model.chat@1", "assistant.tools@1"):
                 models.resolve(options["role"])
                 require(node.resource is None, f"{node.name}: model leases come from deployment")

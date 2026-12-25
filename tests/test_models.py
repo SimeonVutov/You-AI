@@ -87,6 +87,11 @@ class LocalTransportTests(unittest.IsolatedAsyncioTestCase):
     async def handle(self, reader, writer):
         try:
             head = (await reader.readuntil(b"\r\n\r\n")).decode()
+            if head.startswith("GET /v1/models "):
+                writer.write(
+                    b'HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{"data":[{"id":"study"}]}'
+                )
+                return
             self.assertTrue(head.startswith("POST /v1/chat/completions "))
             size = int(head.split("Content-Length: ")[1].split("\r")[0])
             self.payload = json.loads(await reader.readexactly(size))
@@ -122,6 +127,29 @@ class LocalTransportTests(unittest.IsolatedAsyncioTestCase):
         return await completion(
             self.url, "", "study", [{"role": "user", "content": "hello"}], 24, lambda _: None
         )
+
+    async def test_only_route_to_advertised_optional_alias(self):
+        config = read(ROOT / "config/deployments/linux.toml")
+        config["targets"]["desktop"]["endpoint"] = self.url
+        config["models"]["other"] = {"alias": "other"}
+        config["roles"]["advanced"] = {"model": "other", "target": "desktop"}
+        app = build(profile(), Models(config))
+        data = {"text": "Prove the theorem", "history": []}
+        events = []
+        await app.engine.run(app.entry, data, events.append)
+        self.assertIn("notice", [e["event"] for e in events])
+        self.assertEqual(self.payload["model"], "study")
+
+        self.payload = None
+        with self.assertRaisesRegex(RunError, "unavailable"):
+            await app.engine.run(app.entry, data, speaker="deliberate")
+        self.assertIsNone(self.payload)
+
+        config["roles"]["advanced"]["model"] = "study"
+        app = build(profile(), Models(config))
+        events.clear()
+        await app.engine.run(app.entry, data, events.append)
+        self.assertEqual([e["role"] for e in events if e["event"] == "model.started"], ["advanced"])
 
     async def test_real_http_chunked_stream(self):
         config = read(ROOT / "config/deployments/linux.toml")

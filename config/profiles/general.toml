@@ -1,4 +1,4 @@
-# Minimal general chat. The profile owns behavior, the deployment binds roles.
+# One conversation, one selected speaker per turn.
 schema = 1
 entry = "general@1"
 
@@ -15,6 +15,17 @@ outputs = { text = "answer.text" }
 use = "text.normalize@1"
 in = { text = "input.text" }
 
+[pipelines."general@1".nodes.speaker]
+use = "model.select@1"
+in = { text = "clean.text" }
+
+[pipelines."general@1".nodes.speaker.with]
+default = "fast"
+speakers = { fast = "assistant", deliberate = "advanced" }
+rules = [
+  { terms = ["prove ", "proof of", "architecture review", "review this architecture"], speaker = "deliberate" },
+]
+
 [pipelines."general@1".nodes.context]
 use = "chat.prompt@1"
 in = { text = "clean.text", history = "input.history" }
@@ -25,6 +36,6 @@ history_pairs = 4
 
 [pipelines."general@1".nodes.answer]
 use = "model.chat@1"
-in = { messages = "context.messages" }
+in = { messages = "context.messages", role = "speaker.role" }
 with = { role = "assistant", stream = true }
 timeout = 175

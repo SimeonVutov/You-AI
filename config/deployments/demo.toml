@@ -18,6 +18,10 @@ target = "fixture"
 [models.second]
 alias = "second"
 
+[roles.advanced]
+model = "second"
+target = "fixture"
+
 [roles.reviewer]
 model = "second"
 target = "fixture"

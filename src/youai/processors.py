@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 from .contracts import Context, Processor, Registry, RunError, Values
+from .routing import select
 
 
 async def normalize(ctx: Context, data: Values, settings: Values) -> Values:
@@ -41,7 +42,8 @@ async def prompt(ctx: Context, data: Values, settings: Values) -> Values:
 
 
 async def chat(ctx: Context, data: Values, settings: Values) -> Values:
-    text = await ctx.chat(settings["role"], data["messages"], stream=settings["stream"])
+    role = data.get("role", settings["role"])
+    text = await ctx.chat(role, data["messages"], stream=settings["stream"])
     return {"text": text}
 
 
@@ -151,11 +153,22 @@ def builtins() -> Registry:
         ),
     )
     registry.add(
+        "model.select@1",
+        Processor(
+            text,
+            {"role": "text"},
+            select,
+            settings={"default": "text", "speakers": "object", "rules": "list"},
+            defaults={"rules": []},
+        ),
+    )
+    registry.add(
         "model.chat@1",
         Processor(
             messages,
             text,
             chat,
+            optional={"role": "text"},
             settings={"role": "text", "stream": "bool"},
             defaults={"stream": False},
         ),

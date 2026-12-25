@@ -70,6 +70,10 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--trace", action="store_true", help="Write execution metadata to stderr")
     chat = commands.add_parser("chat", help="Interactive chat with in-memory history")
     chat.add_argument("--trace", action="store_true")
+    for command in (run, chat):
+        command.add_argument(
+            "--speaker", help="Select a configured speaker instead of auto routing"
+        )
     return cli
 
 
@@ -141,7 +145,9 @@ def inputs_for(app: Application, message: str, history: list[dict]) -> dict:
     return inputs
 
 
-async def run_turn(app: Application, args: argparse.Namespace, data: dict) -> dict:
+async def run_turn(
+    app: Application, args: argparse.Namespace, data: dict, speaker: str | None = None
+) -> dict:
     events = getattr(args, "events", False)
     streamed = False
 
@@ -152,11 +158,13 @@ async def run_turn(app: Application, args: argparse.Namespace, data: dict) -> di
         if event["event"] == "text.delta" and not events:
             streamed = True
             print(terminal_text(event["text"]), end="", flush=True)
+        elif event["event"] == "notice" and not events and not args.trace:
+            print(terminal_text(event["message"]), file=sys.stderr)
         elif args.trace and event["event"] != "text.delta":
             print(json.dumps(event, ensure_ascii=False), file=sys.stderr)
 
     try:
-        result = await app.engine.run(app.entry, data, emit)
+        result = await app.engine.run(app.entry, data, emit, speaker=speaker)
     finally:
         if streamed:
             print()
@@ -172,6 +180,13 @@ async def run_turn(app: Application, args: argparse.Namespace, data: dict) -> di
 
 
 async def interact(app: Application, args: argparse.Namespace) -> None:
+    selectors = [node for node in app.plan.nodes.values() if node.use == "model.select@1"]
+    speakers = selectors[0].settings["speakers"] if selectors else {}
+    pin = args.speaker
+    require(
+        pin is None or pin in speakers, f"Unknown speaker. Choices: {', '.join(speakers) or 'none'}"
+    )
+
     if args.action == "run":
         if args.input is not None:
             raw = sys.stdin.read(2_097_153) if args.input == "-" else args.input
@@ -181,7 +196,7 @@ async def interact(app: Application, args: argparse.Namespace) -> None:
                 raise ConfigError("Invalid JSON input") from exc
         else:
             data = inputs_for(app, args.message, [])
-        await run_turn(app, args, data)
+        await run_turn(app, args, data, pin)
         return
 
     require(
@@ -190,6 +205,8 @@ async def interact(app: Application, args: argparse.Namespace) -> None:
         "chat requires text input, optional history and one text output",
     )
     print("Session history lives in memory. Commands: /clear, /quit")
+    if speakers:
+        print(f"Speakers: {', '.join(speakers)}. Use /pin NAME, /pin auto or /as NAME MESSAGE")
     history = []
     while True:
         try:
@@ -203,8 +220,23 @@ async def interact(app: Application, args: argparse.Namespace) -> None:
             continue
         if not message:
             continue
+        speaker = pin
+        command, _, rest = message.partition(" ")
+        if speakers and command == "/pin":
+            choice = rest.strip()
+            if choice != "auto" and choice not in speakers:
+                print(f"Usage: /pin NAME. Choices: auto, {', '.join(speakers)}")
+                continue
+            pin = None if choice == "auto" else choice
+            print(f"Pinned speaker: {pin or 'auto'}")
+            continue
+        if speakers and command == "/as":
+            speaker, _, message = rest.strip().partition(" ")
+            if speaker not in speakers or not message.strip():
+                print(f"Usage: /as NAME MESSAGE. Choices: {', '.join(speakers)}")
+                continue
         try:
-            result = await run_turn(app, args, inputs_for(app, message, history))
+            result = await run_turn(app, args, inputs_for(app, message, history), speaker)
         except RunError as exc:
             print(f"Turn failed: {exc}", file=sys.stderr)
             continue

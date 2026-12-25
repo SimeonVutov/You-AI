@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from .contracts import Context, Emit, LimitError, Registry, RunError, Values, check_values
 from .graph import Node, Plan
 from .models import Models
+from .transport import advertises_model
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,7 @@ class Limits:
 class Turn:
     limits: Limits
     emit: Emit
+    speaker: str | None = None
     start: float = field(default_factory=time.monotonic)
     counts: dict[str, int] = field(default_factory=dict)
     sequence: int = 0
@@ -58,6 +60,19 @@ class NodeContext(Context):
 
     def event(self, kind: str, **fields) -> None:
         self.turn.event(self.path, kind, **fields)
+
+    @property
+    def speaker(self) -> str | None:
+        return self.turn.speaker
+
+    async def available(self, role: str) -> bool:
+        binding = self.engine.models.roles.get(role)
+        if binding is None:
+            return False
+        target = binding.target
+        if target.provider == "local_chat":
+            return await advertises_model(target.endpoint, target.key_env, binding.model.alias)
+        return True
 
     async def chat(self, role: str, messages: list[dict], *, stream: bool = False) -> str:
         if self.leased:
@@ -110,10 +125,17 @@ class Engine:
         self.models = models
         self.limits = limits
 
-    async def run(self, pipeline: str, inputs: Values, emit: Emit | None = None) -> Values:
+    async def run(
+        self, pipeline: str, inputs: Values, emit: Emit | None = None, *, speaker: str | None = None
+    ) -> Values:
         if pipeline not in self.plans:
             raise RunError(f"Unknown pipeline: {pipeline}")
-        turn = Turn(self.limits, emit or (lambda event: None))
+        if speaker is not None:
+            if not isinstance(speaker, str) or not any(
+                node.use == "model.select@1" for node in self.plans[pipeline].nodes.values()
+            ):
+                raise RunError("This pipeline requires a configured speaker selector for overrides")
+        turn = Turn(self.limits, emit or (lambda event: None), speaker)
         turn.event(pipeline, "turn.started")
         try:
             async with asyncio.timeout(self.limits.deadline):

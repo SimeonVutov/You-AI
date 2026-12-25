@@ -130,6 +130,49 @@
       b = Number(v[1]);
     return Number.isFinite(a) && Number.isFinite(b) && a < b && Math.abs(a) < 1e12 && Math.abs(b) < 1e12 ? [a, b] : d;
   }
+  // The graph and schematic share one time cursor and one set of electrical values.
+  function chargeDiagram(card) {
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 360 134");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Series RC circuit during charging");
+    svg.style.cssText = "display:block;width:100%;max-height:180px";
+    function add(tag, attrs, text) {
+      const node = document.createElementNS(NS, tag);
+      for (const [k,v] of Object.entries(attrs)) node.setAttribute(k,v);
+      if (text) node.textContent = text;
+      svg.append(node);
+      return node;
+    }
+    function label(x,y) {
+      return add("text",{x,y,"font-size":12,"text-anchor":"middle",fill:"currentColor"});
+    }
+    add("rect", {x:0,y:0,width:360,height:134,rx:14,fill:"#658ea715"});
+    add("path",{
+      d:"M62 50 V34 H124 M124 26 H192 V42 H124 Z M192 34 H247 V66 M225 66 H269 M225 76 H269 M247 76 V110 H62 V90",
+      stroke:"currentColor","stroke-width":2,fill:"none"
+    });
+    add("circle",{cx:62,cy:70,r:20,stroke:"currentColor","stroke-width":2,fill:"none"});
+    label(62,65).textContent="+";
+    label(62,83).textContent="−";
+    label(180,126).textContent="Charging · ideal series RC";
+    const source=label(22,74),resistor=label(158,19),cap=label(311,75);
+    add("rect",{x:201,y:47,width:12,height:48,rx:4,fill:"#8099aa55"});
+    const level=add("rect",{x:201,width:12,rx:4,fill:"#18a481"});
+    const detail=el("div","lv-info");
+    card.append(svg,detail);
+    return (rc,voltage)=>{
+      source.textContent=fmt(rc.v)+" V";
+      resistor.textContent=fmt(rc.r)+" kΩ";
+      cap.textContent=fmt(rc.c)+" µF";
+      const height=48*voltage/rc.v;
+      level.setAttribute("y",95-height);
+      level.setAttribute("height",height);
+      detail.textContent="Capacitor "+fmt(voltage)+" V · Charge "+fmt(rc.c*voltage)+
+        " µC · Current "+fmt((rc.v-voltage)/rc.r)+" mA";
+    };
+  }
+
   function makeCard(spec, source) {
     const card = el('section', 'localviz');
     const kind = spec.viz;
@@ -141,6 +184,7 @@
       line: 'Line chart'
     }[kind];
     card.append(el('h4', '', String(title).slice(0, 120)));
+    const updateCharge = kind === "rc" ? chargeDiagram(card) : null;
     const canvas = el('canvas');
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', String(title));
@@ -207,9 +251,19 @@
       labels = ['Charging', 'Discharging'];
       xLabel = 'Time (s)';
       yLabel = 'Voltage (V)';
+      const initialEnd = 5 * rc.r * rc.c / 1000;
+      let fixed = false;
+      const lock = el("button", "", "Pin initial time axis");
+      lock.onclick = () => {
+        fixed = !fixed;
+        lock.textContent = fixed ? "Follow time constant" : "Pin initial time axis";
+        recalc();
+        draw();
+      };
+      controls.append(lock);
       function recalc() {
         const tau = rc.r * rc.c / 1000;
-        domain = [0, 5 * tau];
+        domain = [0, fixed ? initialEnd : 5 * tau];
         yrange = [0, rc.v];
         functions = [x => rc.v * (1 - Math.exp(-x / tau)), x => rc.v * Math.exp(-x / tau)];
       }
@@ -446,6 +500,7 @@
       g.setLineDash([]);
       g.globalAlpha = 1;
       if (rc) {
+        updateCharge(rc,functions[0](x));
         g.strokeStyle = '#de9635';
         g.setLineDash([5, 4]);
         g.beginPath();

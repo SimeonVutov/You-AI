@@ -70,9 +70,9 @@ async def run():
                     )
                     frame = page.frame_locator("iframe")
                     await frame.get_by_role("heading", name="RC transient").wait_for()
-                    before = await frame.locator(".lv-info").first.inner_text()
+                    before = await frame.locator(".lv-info").nth(1).inner_text()
                     await frame.locator("input").first.press("ArrowRight")
-                    assert before != await frame.locator(".lv-info").first.inner_text()
+                    assert before != await frame.locator(".lv-info").nth(1).inner_text()
                     await page.reload()
                 assert not errors, errors
                 await browser.close()

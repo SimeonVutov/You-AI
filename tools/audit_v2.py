@@ -71,6 +71,8 @@ def audit(root, training=None):
                     panels = compile_design(brief, design)
                     digest = fingerprint(panels)
                     seen[key] = digest
+                    if compile_design(brief, {"panels": []}) == []:
+                        stats["empty_design_compiles"] += 1
                     targets[j(design)] += 1
                     if panels:
                         require(

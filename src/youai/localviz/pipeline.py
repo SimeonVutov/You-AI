@@ -126,15 +126,11 @@ async def compile_panels(ctx, data, settings):
     for spec, panel in zip(specs, design["panels"], strict=True):
         if spec["viz"] == "points":
             spec["focus"] = panel["focus"]
-    summary = "; ".join(s["title"] for s in specs)
+    summary = " · ".join(s["title"] for s in specs)
     return {
         "artifacts": [{"type": "localviz@2", "spec": s} for s in specs],
         "text": (
-            "Interactive visual attached: "
-            + summary
-            + ". Explain it in prose. Do not output markup or links."
-            if specs
-            else "No suitable visual selected."
+            "Interactive visual attached: " + summary if specs else "No suitable visual selected."
         ),
     }
 

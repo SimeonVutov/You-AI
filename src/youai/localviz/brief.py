@@ -52,6 +52,7 @@ def domain(pair):
 def formula(value, variables):
     # Reject syntax Python accepts but the browser does not understand.
     req(re.fullmatch(r"[a-z0-9+*/^(). \-]+", string(value, 150)), "Unsupported formula")
+    req(not re.search(r"\b0[xob][0-9a-f]", value), "Use decimal literals")
     expr(value, variables)
     return value
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from .arithmetic import calculate
 from .contracts import Context, Processor, Registry, RunError, Values
 from .routing import select
 
@@ -129,6 +130,7 @@ def builtins() -> Registry:
     registry.add(
         "text.choose@1", Processor({}, text, choose, optional={"left": "text", "right": "text"})
     )
+    registry.add("math.calculate@1", Processor(text, text, calculate, retry_safe=True))
     registry.add("text.stats@1", Processor(text, text, stats, retry_safe=True))
     registry.add(
         "text.join@1",

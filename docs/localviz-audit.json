@@ -1,0 +1,69 @@
+{
+  "splits": {
+    "train": 5967,
+    "validation": 771,
+    "test": 744
+  },
+  "panels": 7848,
+  "kinds": {
+    "sequence": 60,
+    "exchange": 25,
+    "story": 114,
+    "scene": 1363,
+    "trace": 396,
+    "matrix": 246,
+    "graph": 116,
+    "timeline": 20,
+    "plot": 3185,
+    "bar": 714,
+    "surface": 300,
+    "stack": 470,
+    "motion": 470,
+    "rc": 120,
+    "composition": 84,
+    "scatter": 165
+  },
+  "quarantine": 22,
+  "decisions": {
+    "1 views / 1 selected": 6683,
+    "2 views / 1 selected": 395,
+    "0 views / 0 selected": 19,
+    "2 views / 2 selected": 385
+  },
+  "distinct_designs": 265,
+  "most_common_design_count": 1368,
+  "cross_split_requests": 0,
+  "stats": {
+    "numeric_units": 10544
+  },
+  "numeric_records": 1726,
+  "numeric_families": {
+    "math/sine-cosine": 108,
+    "math/derivative": 96,
+    "statistics/binomial": 81,
+    "electrical/rc-transient": 110,
+    "physics/projectile-path": 108,
+    "mechanical/spring-energy": 100,
+    "chemistry/acid-speciation": 100,
+    "algorithms/knapsack-table": 73,
+    "statistics/confusion-matrix": 80,
+    "physics/elastic-bounce": 95,
+    "electrical/voltage-divider-circuit": 90,
+    "electrical/rc-interactive": 120,
+    "algorithms/insertion-sort-trace": 120,
+    "algorithms/binary-search-trace": 100,
+    "networking/bandwidth-delay": 70,
+    "mechanical/external-gears": 100,
+    "space/circular-orbit": 75,
+    "algorithms/selection-sort-trace": 100
+  },
+  "sha256": {
+    "train_metadata.jsonl": "aaca9bc7bcd1027095b7811109f4f8cb789f6125b14c5211d80d80d43a6ed0df",
+    "train.jsonl": "c572f4d1b6e86da8bf1b811975ee8481873d979069c2a6ef3544969f44f6689a",
+    "validation_metadata.jsonl": "616022a8a8badef00b7a1d362a82410ae98aea40332441ab8f7449f9d5b8b8b8",
+    "validation.jsonl": "52c90b3f3ecc880ea24b33e00342fffbc8573728d13958ac32f2373ba9166a72",
+    "test_metadata.jsonl": "d19781ccc3dd86e1a25babadc00c2084d9a986cc099024ff35e40790b6d43b89",
+    "test.jsonl": "1e6737a0aeb13ae707c23fafefdd1acd151860a0dc9e42e89755a37d8ae241ed"
+  },
+  "issues": []
+}

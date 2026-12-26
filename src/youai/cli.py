@@ -17,7 +17,7 @@ from . import __version__
 from .artifacts import Store
 from .catalog import add_model, load_registered
 from .config import Application, build, load_plugins, read
-from .contracts import ConfigError, RunError, require
+from .contracts import ConfigError, RunError, require, table
 from .gateway import serve
 from .launch import expanded, native_command, verify
 from .models import Models
@@ -33,7 +33,12 @@ def parser() -> argparse.ArgumentParser:
     )
     cli.add_argument("--version", action="version", version=__version__)
     cli.add_argument("--profile", default="general", help="Bundled profile name or TOML path")
-    cli.add_argument("--deployment", default="demo", help="demo (default), linux, s24 or TOML path")
+    cli.add_argument(
+        "--deployment",
+        "--implementation",
+        default="demo",
+        help="demo (default), linux, cuda, s24 or TOML path",
+    )
     cli.add_argument(
         "--plugin",
         action="append",
@@ -296,11 +301,15 @@ def execute(args: argparse.Namespace) -> int:
         print(add_model(models, deployment, args.name, args.file, args.like, args.sha256))
         return 0
     load_registered(models, deployment)
-    original = models.roles.copy()
+    profile = read(locate(args.profile, "profiles"))
+    defaults = table(profile.get("role_defaults", {}), "role_defaults")
+    available = models.with_defaults(defaults)
+    original = available.roles.copy()
     for binding in args.bind:
         left, sep, right = binding.partition("=")
         require(sep and left in original and right in original, f"Unknown binding: {binding}")
         models.roles[left] = original[right]
+    models = models.with_defaults(defaults)
     if args.action == "models":
         return inspect_models(models)
     if args.action == "verify":
@@ -321,7 +330,7 @@ def execute(args: argparse.Namespace) -> int:
                 f"{name}: {op.inputs} + optional {op.optional} -> {op.outputs} settings={op.settings}"
             )
         return 0
-    app = build(read(locate(args.profile, "profiles")), models, registry)
+    app = build(profile, models, registry)
     if args.action == "webui":
         asyncio.run(serve(app, args.port))
     elif args.action == "graph":

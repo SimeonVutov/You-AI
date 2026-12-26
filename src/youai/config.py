@@ -117,6 +117,8 @@ def validate_builtins(plans: dict[str, Plan], entry: str, models: Models) -> Non
             options = node.settings
             if node.use == "localviz.brief@2":
                 models.resolve(options["author"])
+                if not options["library"]:
+                    options["library"] = models.briefs
                 require(node.resource is None, "Brief authors lease the deployment resource")
             if node.use == "localviz.design@2":
                 require(node.resource is None, "Designers lease the deployment resource")
@@ -160,7 +162,8 @@ def validate_builtins(plans: dict[str, Plan], entry: str, models: Models) -> Non
 
 
 def build(profile: dict, models: Models, registry: Registry | None = None) -> Application:
-    keys(profile, {"schema", "entry", "limits", "pipelines"}, "profile")
+    keys(profile, {"schema", "entry", "limits", "pipelines", "role_defaults"}, "profile")
+    models = models.with_defaults(table(profile.get("role_defaults", {}), "role_defaults"))
     require(
         type(profile.get("schema")) is int and profile["schema"] == 1, "Unsupported profile schema"
     )

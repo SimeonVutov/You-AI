@@ -36,11 +36,32 @@ The demo echoes ordinary text and scripts decisions for “Calculate …” and 
 
 Edit `nodes.speaker.with` in a copy of the profile. A one-turn choice wins over a chat pin, then the first matching rule wins, then the default. Use `terms` for case-insensitive substrings or `prefixes` for phrases at the beginning of a message. The optional `max_words` limits the length of a match. Labels are configurable. The deployment controls model bindings and inference flags.
 
-| Speaker | Role | Demo | S24 |
+| Job | Logical role | S24 example | CUDA example |
 |---|---|---|---|
-| fast | quick | small | 1.5B |
-| main | assistant | echo | 2B |
-| reasoning | advanced | second | 4B |
+| Fast answer | `quick` | 1.5B | small |
+| Main answer | `assistant` | 2B | main |
+| Reasoning | `advanced` | 4B | large |
+| Prepare a visual brief | `brief_author` | follows assistant | main, independently bound |
+| Choose a visual design | `specialist` | base 0.8B Q8 | designer |
+
+The phone entry still points to the original **base** model. Training creates a separate adapter. Only bind the fine-tuned model once it is evaluated, merged and exported. Any other specialist must follow the same LocalViz v2 output contract.
+
+Use the same [graph](../config/profiles/general.toml) with a different implementation on each machine. The CLI accepts `--implementation` and the older `--deployment` spelling. The CUDA file is an example, with placeholder paths and a single worker. Confirm your native llama-server build exposes the configured device and inspect its offload logs.
+
+```bash
+mkdir -p config/local
+cp -n config/deployments/cuda.toml config/local/laptop.toml
+nvim config/local/laptop.toml
+bash bin/you-ai --profile general --implementation config/local/laptop.toml validate
+bash bin/you-ai --profile general --implementation config/local/laptop.toml plan --role specialist
+bash bin/you-ai --profile general --implementation config/local/laptop.toml webui
+```
+
+Set each model's path, context and token limits in the local copy. Give different weights distinct aliases. Use `[paths]` with `briefs = "~/my-briefs"` to override the default data directory. Explicit implementation bindings win over single-hop profile defaults. To let the brief writer follow changes to the main speaker, omit the explicit `[roles.brief_author]` section. To try the reasoning model as the brief writer for one launch, use the following command.
+
+```bash
+bash bin/you-ai --implementation config/local/laptop.toml --bind brief_author=advanced webui
+```
 
 Main is the default. The older `deliberate` label still works in the CLI. The managed worker checks for installed files, then checks the advertised alias at launch. In external-server mode optional HTTP roles need an exact advertised alias at `/v1/models`. For an unavailable optional role, automatic selection emits a notice and uses the default. Explicit selection reports an error. Use `chat --managed` for automatic worker switching. A model failure during generation stops the turn.
 

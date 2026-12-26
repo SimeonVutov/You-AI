@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from collections.abc import Callable
+from copy import copy
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 from .contracts import IDENTIFIER, ConfigError, Values, integer, keys, require, table
@@ -107,7 +110,7 @@ async def local_chat(binding: Binding, messages: list[dict], delta: Callable[[st
 
 class Models:
     def __init__(self, config: Values, providers: dict[str, Provider] | None = None):
-        keys(config, {"schema", "targets", "models", "roles", "resources"}, "deployment")
+        keys(config, {"schema", "targets", "models", "roles", "resources", "paths"}, "deployment")
         require(
             type(config.get("schema")) is int and config["schema"] == 1,
             "Unsupported deployment schema",
@@ -117,6 +120,13 @@ class Models:
             require(not self.providers.keys() & providers.keys(), "Duplicate provider")
             self.providers.update(providers)
 
+        paths = table(config.get("paths", {}), "paths")
+        keys(paths, {"briefs"}, "paths")
+        home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+        self.briefs = paths.get("briefs", str(home / "you-ai/briefs"))
+        require(isinstance(self.briefs, str) and self.briefs.strip(), "Expected a brief directory")
+
+        self.inherited = {}
         self.resources = {}
         self.targets = {}
         self.models = {}
@@ -184,6 +194,26 @@ class Models:
                 self.targets[target],
                 integer(row.get("max_tokens", 1024), 1, 131072, name),
             )
+
+    def with_defaults(self, defaults: dict) -> Models:
+        """Resolve single-hop logical aliases without changing the registered deployment."""
+        if not defaults:
+            return self
+        bound = copy(self)
+        bound.roles = self.roles.copy()
+        bound.inherited = self.inherited.copy()
+        for role, fallback in defaults.items():
+            require(
+                IDENTIFIER.fullmatch(role)
+                and isinstance(fallback, str)
+                and IDENTIFIER.fullmatch(fallback)
+                and fallback not in defaults,
+                f"Invalid or chained fallback for {role}",
+            )
+            if role not in self.roles and fallback in self.roles:
+                bound.roles[role] = self.resolve(fallback)
+                bound.inherited[role] = fallback
+        return bound
 
     def resolve(self, role: str) -> Binding:
         if role not in self.roles:

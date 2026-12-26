@@ -2,6 +2,10 @@
 schema = 1
 entry = "general@1"
 
+# Fallback role for deployments where the main model also prepares visual briefs.
+[role_defaults]
+brief_author = "assistant"
+
 [limits]
 deadline = 300
 model_calls = 5
@@ -95,7 +99,7 @@ outputs = { text = "compile.text", artifacts = "compile.artifacts" }
 [pipelines."visual@2".nodes.prepare]
 use = "localviz.brief@2"
 in = { text = "input.text" }
-with = { author = "assistant", library = "~/.local/share/you-ai/briefs" }
+with = { author = "brief_author" }
 
 [pipelines."visual@2".nodes.select]
 use = "localviz.design@2"

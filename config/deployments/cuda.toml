@@ -1,0 +1,56 @@
+# Example implementation for a CUDA-capable llama-server.
+# Replace these paths with the actual GGUF files you choose.
+schema = 1
+
+[resources]
+gpu = 1
+
+[targets.cuda]
+provider = "local_chat"
+resource = "gpu"
+endpoint = "http://127.0.0.1:8082"
+command = ["llama-server"]
+args = ["--device", "CUDA0", "-ngl", "99", "--parallel", "1", "--jinja"]
+
+[models.small]
+alias = "Fast"
+path = "~/.local/share/you-ai/models/fast.gguf"
+args = ["-c", "4096"]
+
+[models.main]
+alias = "Main"
+path = "~/.local/share/you-ai/models/main.gguf"
+args = ["-c", "8192"]
+
+[models.large]
+alias = "Reasoning"
+path = "~/.local/share/you-ai/models/reasoning.gguf"
+args = ["-c", "8192"]
+
+[models.designer]
+alias = "Visual"
+path = "~/.local/share/you-ai/models/visual.gguf"
+args = ["-c", "4096"]
+
+[roles.quick]
+model = "small"
+target = "cuda"
+
+[roles.assistant]
+model = "main"
+target = "cuda"
+max_tokens = 2048
+
+[roles.advanced]
+model = "large"
+target = "cuda"
+max_tokens = 3072
+
+# Independent role even when two slots share the same weights.
+[roles.brief_author]
+model = "main"
+target = "cuda"
+
+[roles.specialist]
+model = "designer"
+target = "cuda"

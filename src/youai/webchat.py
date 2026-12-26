@@ -79,7 +79,9 @@ class Chat:
         self.choices = {
             name: binding.model.alias
             for name, binding in self.models.roles.items()
-            if binding.target == self.base.target and installed(binding)
+            if name not in self.models.inherited
+            and binding.target == self.base.target
+            and installed(binding)
         }
         designers = {
             node.settings["designer"]
@@ -99,6 +101,7 @@ class Chat:
             name: binding.model.alias
             for name, binding in self.models.roles.items()
             if self.designer
+            and name not in self.models.inherited
             and installed(binding)
             and binding.target.provider == "local_chat"
             and not binding.target.key_env
@@ -132,6 +135,8 @@ class Chat:
             if name not in self.speakers or not isinstance(role, str) or role not in self.choices:
                 raise RunError("Select an installed model from the menu")
             models.roles[self.speakers[name]] = self.models.resolve(role)
+        for name, fallback in models.inherited.items():
+            models.roles[name] = models.roles[fallback]
         designer = config.get("designer", "")
         if not isinstance(designer, str):
             raise RunError("Expected a visual designer ID")

@@ -27,8 +27,8 @@ def balanced_order(metadata):
                 yield buckets[key].pop()
 
 
-def example(boundary, ids):
-    check(0 < boundary < len(ids) - 1 and len(ids) <= WIDTH, "Invalid training boundary")
+def example(boundary, ids, *, width=WIDTH):
+    check(0 < boundary < len(ids) - 1 and len(ids) <= width, "Invalid training boundary")
     return {
         "input_ids": ids,
         "labels": [-100] * boundary + ids[boundary:],
@@ -36,16 +36,16 @@ def example(boundary, ids):
     }
 
 
-def collate(rows):
+def collate(rows, *, width=WIDTH, pad=PAD):
     import torch
 
     result = {}
-    for key, padding in (("input_ids", PAD), ("labels", -100), ("attention_mask", 0)):
+    for key, padding in (("input_ids", pad), ("labels", -100), ("attention_mask", 0)):
         values = []
         for row in rows:
             length = len(row[key])
-            check(length == len(row["input_ids"]) <= WIDTH, "Invalid sequence length")
-            values.append(row[key] + [padding] * (WIDTH - length))
+            check(length == len(row["input_ids"]) <= width, "Invalid sequence length")
+            values.append(row[key] + [padding] * (width - length))
         result[key] = torch.tensor(values, dtype=torch.long)
     return result
 

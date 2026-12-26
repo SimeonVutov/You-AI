@@ -18,7 +18,7 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def encode(tok, messages):
+def encode(tok, messages, *, width=WIDTH):
     prompt = tok.apply_chat_template(
         messages[:2], tokenize=False, add_generation_prompt=True, enable_thinking=False
     )
@@ -29,7 +29,7 @@ def encode(tok, messages):
         tok.convert_ids_to_tokens(eos) == "<|im_end|>" and target, "End token or target missing"
     )
     require(
-        len(ids) + len(target) + 1 <= WIDTH, "Example exceeds fixed width, refusing to truncate"
+        len(ids) + len(target) + 1 <= width, "Example exceeds fixed width, refusing to truncate"
     )
     return [len(ids), ids + target + [eos]]
 

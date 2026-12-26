@@ -71,7 +71,7 @@ Open [the local WebUI](http://127.0.0.1:8079/) and choose **You-AI · Auto**. As
 ## Make it yours
 
 - **[Choose an implementation](docs/general.md#configure-speakers)** for each machine.
-- **[Resume the LocalViz v2 experiment](training/localviz/README.md)** in a separate training environment.
+- **[Train a LocalViz specialist](training/localviz/FRESH.md)** in a separate training environment.
 - **[Customize the assistant](docs/general.md)** with routing rules and a model-backed review tool.
 - **[Route a draft](examples/routing.toml)** through a second model only when a rule matches.
 - **[Attach a processor](docs/processors.md)** with typed inputs, outputs and settings.

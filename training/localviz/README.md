@@ -1,5 +1,7 @@
 # Resume LocalViz v2 on one NVIDIA GPU
 
+For a new adapter on the updated corpus, see [fresh LocalViz v2.1 training](FRESH.md).
+
 This recipe is specific to `localviz-v2-08b-r16-v1`. The chat runtime and phone installation do not use this environment. Keep the two original input files in a backup outside Git.
 
 | File in ~/Downloads | Purpose |

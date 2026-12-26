@@ -51,10 +51,10 @@ def base_revision(run):
     return revision
 
 
-def arguments(run, bf16):
+def arguments(run, bf16, **overrides):
     from transformers import TrainingArguments
 
-    return TrainingArguments(
+    settings = dict(
         output_dir=str(run / "checkpoints"),
         per_device_train_batch_size=2,
         per_device_eval_batch_size=2,
@@ -87,6 +87,7 @@ def arguments(run, bf16):
         label_names=["labels"],
         dataloader_num_workers=0,
     )
+    return TrainingArguments(**(settings | overrides))
 
 
 def guard(folder, resumed):

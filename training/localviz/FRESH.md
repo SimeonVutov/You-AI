@@ -47,3 +47,17 @@ To reproduce the dataset, pass the audited v2 `data/` directory and the tokenize
 PYTHONPATH=src python training/localviz/dataset_v21.py \
     /path/to/localviz_v2/data /path/to/checkpoint-700 /path/to/new-dataset.zip
 ```
+
+## Choose a checkpoint after training
+
+Run this from the repository root using the existing training environment. The evaluator loads the pinned cached Qwen base and the local adapters, generates at temperature zero and compiles every reply with the same parser and compiler as You-AI.
+
+```bash
+run_dir="${LOCALVIZ_FRESH_RUN:-${XDG_DATA_HOME:-$HOME/.local/share}/you-ai/training/localviz-v21-08b-r16}"
+PYTHONPATH="$PWD/src" "$run_dir/cuda-env/bin/python" -u training/localviz/evaluate.py \
+    --run "$run_dir" --steps 400 1407
+```
+
+By default, the comparison uses 40 examples each from the original validation slice, the two-view choice slice and the decline-both slice. Every contender sees the same briefs. The reference-free generation is scored against the held-out view decisions. The report includes the runtime fallback and a first-view selector so you can see how much the models add. Use `--per-slice 0` for all 1,155 validation examples or `--baselines-only` to check the scoring without a GPU.
+
+The final table reports compile validity and correct views by slice. Invalid outputs count as misses, including on decline cases. The script keeps each raw reply and its reference in JSON Lines under the printed report directory. Start with view-selection and decline accuracy when comparing adapters. Use exact-design agreement as a diagnostic, since more than one layout may be reasonable. The output is a specialist comparison on supplied briefs. Follow it with real prompt and renderer checks before selecting an adapter for GGUF export.

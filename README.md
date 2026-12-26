@@ -30,20 +30,24 @@ bash bin/you-ai run "/stats make it yours"
 
 The demo uses a deterministic stand-in for the model. The pipeline, tool dispatch and word counter are real. Add `--trace` to watch the assistant call the counter and use its result.
 
-## Choose a setup
+## One profile, multiple implementations
+
+A **profile** connects processors and defines how data moves between them. An **implementation** binds the roles to models, backends, paths and hardware. Keep General unchanged when you switch machines.
 
 | Start with | What you get |
 |---|---|
 | [General](docs/general.md) · default profile | Route a conversation between speakers, attach interactive visuals, calculate and stream the answer |
 | [Demo](config/deployments/demo.toml) · default deployment | Offline test models, no downloads or hardware required |
 | [Linux](config/deployments/linux.toml) | Connect the same profile to a local llama.cpp server |
+| [CUDA](config/deployments/cuda.toml) | Choose your own GGUF files for an NVIDIA laptop or desktop |
 | [Galaxy S24 Ultra](config/deployments/s24.toml) | Preview or launch the existing Termux Hexagon setup on HTP0 |
 
 ```bash
 bash bin/you-ai chat
 bash bin/you-ai run "Calculate (24 + 8) * 2" --trace
 bash bin/you-ai run "Review this architecture" --speaker reasoning
-bash bin/you-ai --deployment s24 plan
+bash bin/you-ai --profile general --implementation s24 plan
+bash bin/you-ai --profile general --implementation cuda plan
 ```
 
 ## Explore an idea
@@ -66,6 +70,8 @@ Open [the local WebUI](http://127.0.0.1:8079/) and choose **You-AI · Auto**. As
 
 ## Make it yours
 
+- **[Choose an implementation](docs/general.md#configure-speakers)** for each machine.
+- **[Resume the LocalViz v2 experiment](training/localviz/README.md)** in a separate training environment.
 - **[Customize the assistant](docs/general.md)** with routing rules and a model-backed review tool.
 - **[Route a draft](examples/routing.toml)** through a second model only when a rule matches.
 - **[Attach a processor](docs/processors.md)** with typed inputs, outputs and settings.

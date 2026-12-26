@@ -1,0 +1,9 @@
+accelerate==1.16.0
+datasets==4.8.5
+peft==0.22.0
+protobuf==6.33.6
+sentencepiece==0.2.3
+torch==2.14.1+cu130
+transformers==5.18.0
+unsloth==2026.12.16
+unsloth_zoo==2026.12.13

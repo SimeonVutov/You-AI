@@ -38,9 +38,7 @@ if [[ ! -f "$q4" ]]; then
         fi
         uv pip install --python "$out/converter/bin/python" --torch-backend cpu \
             -r "$source_dir/requirements/requirements-convert_hf_to_gguf.txt"
-        "$out/converter/bin/python" "$source_dir/convert_hf_to_gguf.py" "$out/merged" \
-            --outfile "$out/pending.gguf" --outtype f16
-        mv "$out/pending.gguf" "$out/f16.gguf"
+        "$out/converter/bin/python" "$repo/training/localviz/convert_s24.py" "$out"
     fi
     "$out/build/bin/llama-quantize" "$out/f16.gguf" "$out/pending-q4.gguf" Q4_K_M
     mv "$out/pending-q4.gguf" "$q4"

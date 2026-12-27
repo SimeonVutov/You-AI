@@ -2,7 +2,7 @@
 # Run in Termux from the verified transfer directory.
 set -euo pipefail
 umask 077
-cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+cd -- "${1:-$(dirname -- "${BASH_SOURCE[0]}")}"
 sha256sum -c SHA256SUMS
 [[ "$(uname -m)" == aarch64 ]] || { echo "Expected Android ARM64" >&2; exit 1; }
 : "${PREFIX:?Run inside Termux}"
@@ -25,15 +25,22 @@ if [[ ! -x "$runtime/bin/llama-server" ]]; then
     mv "$root" "$runtime"
 fi
 
-for name in libcdsprpc.so libvmmem.so vendor.qti.hardware.dsp@1.0.so vendor.qti.hardware.dsp-V1-ndk.so; do
+copy_device_library() {
+    local name="$1" directory
     for directory in /vendor/lib64 /vendor/lib64/hw /vendor/lib64/egl /odm/lib64 /system/vendor/lib64 /system_ext/lib64; do
         if [[ -r "$directory/$name" ]] && cp "$directory/$name" "$stage/$name"; then
             echo "Using device library $directory/$name"
-            mv "$stage/$name" "$libs/$name"
-            break
+            mv "$stage/$name" "$libs/$name" || return 1
+            return 0
         fi
     done
+    return 1
+}
+
+for name in libcdsprpc.so libvmmem.so vendor.qti.hardware.dsp@1.0.so vendor.qti.hardware.dsp-V1-ndk.so; do
+    copy_device_library "$name" || continue
 done
+
 printf '%s\n' "$runtime" > "$stage/npu-root.txt"
 cat > "$stage/npu-run" <<'WRAPPER'
 #!/data/data/com.termux/files/usr/bin/bash
@@ -58,8 +65,31 @@ install_once() {
 install_once "$stage/npu-root.txt" "$HOME/ai/npu-root.txt"
 install_once "$stage/npu-run" "$HOME/bin/npu-run"
 chmod 700 "$HOME/bin/npu-run"
-"$HOME/bin/npu-run" llama-server --version
-"$HOME/bin/npu-run" llama-server --list-devices 2>&1 | tee "$HOME/ai/devices.log"
+# Android resolves the OpenCL dependency before llama-server selects HTP0.
+probe_runtime() {
+    local log="$1" missing attempt
+    local pattern='library "([[:alnum:]_][[:alnum:]_.@+-]*[.]so)" not found'
+    shift
+    for ((attempt=0; attempt<24; attempt++)); do
+        if "$HOME/bin/npu-run" llama-server "$@" > "$log" 2>&1; then
+            cat "$log"
+            return 0
+        fi
+        if [[ $(cat "$log") =~ $pattern ]]; then
+            missing="${BASH_REMATCH[1]}"
+            if [[ ! -e "$libs/$missing" ]] && copy_device_library "$missing"; then
+                continue
+            fi
+        fi
+        cat "$log" >&2
+        return 1
+    done
+    echo "Dependency lookup limit reached. See $log" >&2
+    return 1
+}
+
+probe_runtime "$HOME/ai/version.log" --version
+probe_runtime "$HOME/ai/devices.log" --list-devices
 grep -q 'HTP0' "$HOME/ai/devices.log" || { echo "HTP0 unavailable. Inspect ~/ai/devices.log" >&2; exit 1; }
 
 install_once "$visual" "$models/$visual"

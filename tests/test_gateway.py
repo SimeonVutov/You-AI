@@ -4,6 +4,7 @@ import json
 import re
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from support import profile
 from test_worker import fixture_models
@@ -58,6 +59,52 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 conn.close()
 
         return await asyncio.to_thread(send)
+
+    async def test_localhost_only_redirects_homepage(self):
+        headers = {"Host": f"localhost:{self.web.port}"}
+        conn = http.client.HTTPConnection("127.0.0.1", self.web.port, timeout=5)
+        try:
+            conn.request("GET", "/", headers=headers)
+            response = await asyncio.to_thread(conn.getresponse)
+            self.assertEqual(response.status, 302)
+            self.assertEqual(response.getheader("Location"), f"http://127.0.0.1:{self.web.port}/")
+            response.close()
+        finally:
+            conn.close()
+
+        for path, data, extra in [
+            ("/v1/chat/completions", {}, {}),
+            ("/props", None, {}),
+            ("/", None, {"Origin": "https://example.org"}),
+            ("/", None, {"Sec-Fetch-Site": "cross-site"}),
+        ]:
+            status, _ = await self.request(path, data, headers=headers | extra)
+            self.assertEqual(status, 403)
+
+    async def test_validated_specialist_logged(self):
+        data = {"messages": [{"role": "user", "content": "/visual rc 10 100 5"}]}
+        panel = dict(
+            view="v0", layout="normal", focus="none", palette="technical", annotation="note"
+        )
+        original = Worker.__call__
+
+        async def generate(worker, binding, *args, **kwargs):
+            if binding.model.alias == "base08b":
+                return json.dumps({"panels": [panel]})
+            return await original(worker, binding, *args, **kwargs)
+
+        with patch.object(Worker, "__call__", generate), patch("youai.webchat.print") as log:
+            status, body = await self.request(data=data)
+        self.assertEqual(status, 200)
+        self.assertIn("/you-ai/artifacts/", body)
+        log.assert_any_call("[visual.designed] base08b · 1 panel(s)", flush=True)
+
+    async def test_reference_layout_logged(self):
+        data = {"messages": [{"role": "user", "content": "/visual rc 10 100 5"}]}
+        with patch("youai.webchat.print") as log:
+            status, _ = await self.request(data=data, choices={"designer": "@reference"})
+        self.assertEqual(status, 200)
+        log.assert_called_once_with("[visual.fallback] Using the reference layout", flush=True)
 
     async def test_native_assets_and_loopback_policy(self):
         status, body = await self.request("/")

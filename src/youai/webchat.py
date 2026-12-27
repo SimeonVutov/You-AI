@@ -188,7 +188,11 @@ class Chat:
                 if event["source"] == "fallback":
                     self.status += " (fallback)"
             elif event["event"] == "visual.designed":
-                self.status += " · Visuals by " + models.resolve(event["role"]).model.alias
+                alias = models.resolve(event["role"]).model.alias
+                self.status += " · Visuals by " + alias
+                print(f"[visual.designed] {alias} · {event['panels']} panel(s)", flush=True)
+            elif event["event"] == "visual.fallback":
+                print("[visual.fallback] Using the reference layout", flush=True)
             elif event["event"] == "notice":
                 self.status = event["message"]
             emit(event)

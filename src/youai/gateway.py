@@ -223,7 +223,26 @@ class Gateway:
                 if not sep or name in headers or not re.fullmatch("[a-z0-9_-]+", name):
                     raise ValueError
                 headers[name] = value.strip()
-            host = f"127.0.0.1:{writer.get_extra_info('sockname')[1]}"
+            port = writer.get_extra_info("sockname")[1]
+            host = f"127.0.0.1:{port}"
+
+            # Canonicalize a typed homepage only. Keep APIs on one origin.
+            if (
+                method == "GET"
+                and url == "/"
+                and headers.get("host") == f"localhost:{port}"
+                and headers.get("sec-fetch-site", "none") == "none"
+                and not {"origin", "transfer-encoding", "expect", "content-length"} & headers.keys()
+            ):
+                writer.write(
+                    (
+                        "HTTP/1.1 302 Found\r\n"
+                        f"Location: http://{host}/\r\n"
+                        "Content-Length: 0\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+                    ).encode("ascii")
+                )
+                return
+
             if (
                 headers.get("host") != host
                 or headers.get("origin", "http://" + host) != "http://" + host

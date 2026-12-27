@@ -114,6 +114,7 @@ async def design(ctx, data, settings):
         OSError,
     ):
         pass
+    ctx.event("visual.fallback")
     ctx.event(
         "notice", message="Visual designer unavailable or invalid. Using the reference layout."
     )
